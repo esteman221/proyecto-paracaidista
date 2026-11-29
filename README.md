@@ -38,6 +38,13 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6 — Módulo de constantes en Fortran
+
+- Archivo `src/fortran/constantes.f90` con la clase de real de doble
+  precisión, la gravedad, el tiempo de referencia de la búsqueda,
+  la conversión a km/h y la velocidad objetivo.
+- Solo constantes `parameter`, sin variables globales modificables.
+
 ### v0.5 — Estructura de la investigación
 
 - Carpeta `investigacion/` para la pregunta de investigación.
