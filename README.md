@@ -49,7 +49,7 @@ aproximada de 8 km/h.
 
 Opción 1: WinLibs con winget. Es la que se usó en el proyecto.
 
-```
+```powershell
 winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT
 ```
 
@@ -59,7 +59,7 @@ instalar, abra una terminal nueva y compruebe con `gfortran --version`.
 
 Opción 2: MSYS2, entorno UCRT64. Desde la terminal "MSYS2 UCRT64":
 
-```
+```bash
 pacman -S mingw-w64-ucrt-x86_64-gcc-fortran
 ```
 
@@ -70,27 +70,20 @@ el PATH.
 
 En Debian o Ubuntu:
 
-```
+```bash
 sudo apt install gfortran
 ```
 
 ### Compilación con el script
 
-```
+```bash
 bash src/fortran/compilar.sh
 ```
 
-El ejemplo usa la ruta desde la raíz del repositorio, pero el script
-calcula sus rutas a partir de su propia ubicación, así que se puede
-ejecutar desde cualquier carpeta indicando dónde está. Muestra cada
-comando antes de ejecutarlo y deja el resultado en `build/fortran/`,
-en la raíz del repositorio:
-
-- Windows (Git Bash o MSYS2): `build/fortran/paracaidista.exe`.
-- Linux: `build/fortran/paracaidista`.
-
-En esa carpeta quedan también los objetos (`.o`) y los módulos
-(`.mod`). La carpeta `build/` no se versiona.
+Se puede ejecutar desde cualquier carpeta indicando la ruta del script.
+Muestra cada comando antes de ejecutarlo y deja `paracaidista`
+(`paracaidista.exe` en Windows), los `.o` y los `.mod` en
+`build/fortran/`, que no se versiona.
 
 El script se configura con dos variables de entorno:
 
@@ -98,23 +91,19 @@ El script se configura con dos variables de entorno:
 - `FFLAGS`: banderas de compilación y enlace. Por defecto,
   `-std=f2008 -Wall -Wextra -pedantic -fcheck=all`: Fortran 2008
   estricto, advertencias adicionales y comprobaciones en tiempo de
-  ejecución.
-  - Si se define, reemplaza a las banderas por defecto; no se suma a
-    ellas.
-  - Vacía (`FFLAGS=""`), equivale a no definirla.
-  - Se separa por espacios y no interpreta comillas, así que ninguna
-    bandera puede contener espacios.
+  ejecución. Si se define y no está vacía, reemplaza a las banderas
+  por defecto; se separa por espacios, sin interpretar comillas.
 
-Por ejemplo, para usar otro compilador o agregar optimización:
+Para usar otro compilador o agregar optimización:
 
-```
-FC=gfortran-14 bash src/fortran/compilar.sh
+```bash
+FC=gfortran-14 bash src/fortran/compilar.sh   # por ejemplo, en Linux
 FFLAGS="-std=f2008 -Wall -Wextra -pedantic -fcheck=all -O2" bash src/fortran/compilar.sh
 ```
 
 Si no encuentra el compilador, el script termina con este mensaje:
 
-```
+```text
 Error: no se encontro el compilador 'gfortran'. Instalelo o indique otro con FC.
 ```
 
@@ -128,21 +117,14 @@ genera al compilar ese módulo. Por eso cada archivo se compila después
 de los módulos que usa; con otro orden, la compilación falla porque
 falta un `.mod`. El script sigue este orden:
 
-1. `constantes.f90`: constantes compartidas (clase de real, gravedad,
-   velocidad objetivo y conversión a km/h). No usa otros módulos.
-2. `tipos.f90`: configuración numérica y tipos de los resultados.
-   Usa `constantes`.
-3. `modelo.f90`: derivadas del modelo y paso RK4. Usa `constantes`.
-4. `simulacion.f90`: simulación de la caída y refinamiento del
-   impacto. Usa `constantes`, `tipos` y `modelo`.
-5. `busqueda.f90`: búsqueda de beta por bisección. Usa `constantes`,
-   `tipos` y `simulacion`.
-6. `validacion.f90`: validación de los datos y cálculo de la masa
-   total. Usa `constantes`.
-7. `entrada_salida.f90`: lectura de los datos y presentación de los
-   resultados y los errores. Usa `constantes` y `tipos`.
-8. `main.f90`: programa principal, que coordina el flujo. Usa
-   `constantes`, `tipos`, `validacion`, `entrada_salida` y `busqueda`.
+1. `constantes.f90`: constantes compartidas. No usa otros módulos.
+2. `tipos.f90`: usa `constantes`.
+3. `modelo.f90`: usa `constantes`.
+4. `simulacion.f90`: usa `constantes`, `tipos` y `modelo`.
+5. `busqueda.f90`: usa `constantes`, `tipos` y `simulacion`.
+6. `validacion.f90`: usa `constantes`.
+7. `entrada_salida.f90`: usa `constantes` y `tipos`.
+8. `main.f90`: usa `constantes`, `tipos`, `validacion`, `entrada_salida` y `busqueda`.
 
 ### Compilación manual
 
@@ -160,12 +142,6 @@ gfortran -std=f2008 -Wall -Wextra -pedantic -fcheck=all -J build/fortran \
 - La carpeta se crea antes porque gfortran no crea la de `-J`: si no
   existe, falla al escribir el primer `.mod`.
 - `-J build/fortran` indica dónde se escriben y se buscan los `.mod`.
-- gfortran compila los archivos en el orden en que aparecen, que es el
-  de la lista anterior.
-- En Windows, gfortran agrega `.exe` al nombre y genera
-  `paracaidista.exe`; en Linux genera `paracaidista`.
-- A diferencia del script, no deja los objetos `.o` en
-  `build/fortran/`.
 
 En PowerShell solo cambian la creación de la carpeta y el carácter de
 continuación de línea:
@@ -190,9 +166,9 @@ Desde la raíz del repositorio:
 El programa pide tres datos, en este orden y uno por línea, y cada uno
 se confirma con Enter:
 
-1. `Masa de la persona (kg):`, mayor que 0.
-2. `Masa del equipo (kg):`, 0 o mayor.
-3. `Altura inicial (m):`, mayor que 0.
+1. `Masa de la persona (kg):`, mayor que 0
+2. `Masa del equipo (kg):`, 0 o mayor
+3. `Altura inicial (m):`, mayor que 0
 
 Cada valor debe cumplir estas reglas:
 
@@ -200,8 +176,6 @@ Cada valor debe cumplir estas reglas:
 - Un solo valor por línea; se ignoran los espacios y tabuladores a los
   lados.
 - Se admite notación científica con `e` o `d`, como `1.5e3` o `1d3`.
-- `Inf`, `Infinity`, `NaN` y los números que desbordan, como `1e999`,
-  se leen, pero la validación los rechaza por no ser finitos.
 - La línea debe tener menos de 256 caracteres.
 
 Con datos correctos, el programa busca beta y muestra los resultados.
@@ -209,6 +183,8 @@ No hay reintentos: ante un dato incorrecto, informa la causa y
 termina.
 
 ### Ejemplo con el caso de estudio
+
+Los ejemplos usan el nombre de Windows; en Linux, quite `.exe`.
 
 ```text
 $ printf '80\n50\n1500\n' | build/fortran/paracaidista.exe
@@ -230,13 +206,17 @@ la tolerancia de la búsqueda, 1e-6 m/s.
 
 ### Entrada redirigida
 
-Los datos pueden venir de una tubería o de un archivo con un valor por
-línea:
+Los datos también pueden venir de un archivo con un valor por línea:
 
 ```bash
-printf '80\n50\n1500\n' | build/fortran/paracaidista.exe
 build/fortran/paracaidista.exe < datos.txt
 build/fortran/paracaidista.exe < datos.txt > resultados.txt
+```
+
+PowerShell no tiene el operador `<`; en su lugar se usa una tubería:
+
+```powershell
+Get-Content datos.txt | .\build\fortran\paracaidista.exe
 ```
 
 donde `datos.txt` contiene:
@@ -247,17 +227,9 @@ donde `datos.txt` contiene:
 1500
 ```
 
-- `datos.txt` debe estar en ASCII o UTF-8 sin BOM. Se aceptan finales
-  de línea LF y CRLF, y la última línea puede no terminar en salto de
-  línea.
-- Las indicaciones van a la salida estándar, así que también quedan en
-  `resultados.txt`.
-- En Windows PowerShell 5.1, una tubería como
-  `Get-Content datos.txt | .\build\fortran\paracaidista.exe` falla si
-  la consola usa UTF-8 (página de códigos 65001): PowerShell antepone
-  un BOM a la entrada y el programa rechaza el primer valor. La
-  redirección de cmd no tiene ese problema:
-  `cmd /c "build\fortran\paracaidista.exe < datos.txt"`.
+`datos.txt` puede estar en ASCII o UTF-8, con o sin BOM. Se aceptan
+finales de línea LF y CRLF, y la última línea puede no terminar en
+salto de línea.
 
 ### Errores
 
@@ -267,30 +239,21 @@ indicaciones y los resultados van a la salida estándar, de modo que al
 redirigir solo la salida estándar (`> resultados.txt`) el error sigue
 apareciendo en la terminal.
 
-- `Lectura incorrecta; se requieren valores numericos`: alguno de los
-  tres datos no es un número. Ocurre con texto, con coma decimal
-  (`80,5`), con una línea vacía, con varios valores en una línea, con
-  una línea de 256 caracteres o más, o si faltan líneas en la entrada.
-- `Los valores deben ser finitos`: `Inf`, `NaN` o un número que
-  desborda, como `1e999`.
+- `Lectura incorrecta; se requieren valores numericos`: algún dato no
+  cumple las reglas anteriores, la línea está vacía o faltan líneas en
+  la entrada.
+- `Los valores deben ser finitos`: `Inf`, `Infinity`, `NaN` o un número
+  que desborda, como `1e999`.
 - `Persona y altura deben ser positivas; equipo no negativo`: la masa
   de la persona o la altura es menor o igual a 0, o la masa del equipo
   es negativa.
 - `La suma de masas no es finita`: las masas son finitas, pero su suma
   desborda, por ejemplo `1e308` y `1e308`.
 - `Velocidad objetivo inalcanzable`: ni en caída libre se llega a
-  8 km/h. Ocurre con alturas menores que unos 0.25 m.
-- Otras causas, como `Fallo numerico al comprobar viabilidad` (con una
-  altura de `1e308`), indican un fallo numérico de la búsqueda o de la
-  simulación.
-
-Ejemplo con una altura demasiado baja:
-
-```text
-$ printf '80\n50\n0.1\n' | build/fortran/paracaidista.exe
-Masa de la persona (kg): Masa del equipo (kg): Altura inicial (m): 
-Error: Velocidad objetivo inalcanzable
-```
+  8 km/h. Ocurre con alturas menores que unos 0.252 m.
+- Otras causas, como `Limite de pasos alcanzado` (con alturas de
+  cientos de kilómetros o más, como `1e6`), indican un fallo de la
+  búsqueda o de la simulación.
 
 Con `2>` el error se guarda aparte y no aparece en la terminal:
 
@@ -306,35 +269,34 @@ hay que revisar la salida de errores.
 
 ### Nota sobre las DLL en Windows
 
-Con las banderas por defecto, `paracaidista.exe` necesita
-`libgfortran-5.dll`, que está en la carpeta `bin` de gfortran:
+Con las banderas por defecto, `paracaidista.exe` necesita las DLL de
+gfortran, como `libgfortran-5.dll`, que están en su carpeta `bin`:
 
-- WinLibs instalado con winget:
-  `%LOCALAPPDATA%\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin`.
-- MSYS2, en una instalación por defecto: `C:\msys64\ucrt64\bin`.
+- WinLibs con winget: `%LOCALAPPDATA%\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin`
+- MSYS2, en una instalación por defecto: `C:\msys64\ucrt64\bin`
 
-Si esa carpeta no está en el PATH, el programa falla al iniciar, antes
-de pedir los datos. En Git Bash se ve
-`error while loading shared libraries`, a veces con el nombre de otra
-DLL; en PowerShell termina con el código -1073741515 (0xC0000135, DLL
-no encontrada). Pasa, por ejemplo, al ejecutar fuera de la terminal
-"MSYS2 UCRT64" el programa compilado en ella, o en otra computadora
-sin gfortran.
-
-La alternativa es enlazar las bibliotecas de gfortran de forma
-estática:
+Si esa carpeta no está en el PATH, el programa no llega a pedir los
+datos: Git Bash muestra `error while loading shared libraries` (a
+veces con el nombre de otra DLL) y PowerShell termina con el código
+-1073741515. La alternativa es enlazar de forma estática:
 
 ```bash
-FFLAGS="-std=f2008 -O2 -static" bash src/fortran/compilar.sh
+FFLAGS="-std=f2008 -Wall -Wextra -pedantic -fcheck=all -static" bash src/fortran/compilar.sh
 ```
 
-El ejecutable queda más grande, pero no depende de `libgfortran-5.dll`
-y funciona sin gfortran en el PATH. Como `FFLAGS` reemplaza a las
-banderas por defecto, esta compilación no usa
-`-Wall -Wextra -pedantic -fcheck=all`; para conservarlas, agréguelas
-junto con `-static`.
+El ejecutable queda más grande, pero no depende de esas DLL.
 
 ## Versionamiento
+
+### v0.6.22 — Revisión de las instrucciones de uso en Fortran
+
+- La entrada redirigida en PowerShell usa `Get-Content`; se quita
+  `cmd /c`.
+- Los archivos de datos pueden estar en UTF-8 con BOM.
+- Límite de altura alcanzable corregido a unos 0.252 m.
+- Ejemplo de `-static` con las banderas por defecto.
+- Menos repeticiones; lista de módulos y nota de las DLL más breves.
+- Bloques de código con su lenguaje.
 
 ### v0.6.21 — Descarte de varios BOM al inicio de la línea en Fortran
 
