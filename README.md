@@ -333,18 +333,23 @@ Qué cubre cada programa:
   `paso_rk4` integrado durante unos 10 s con beta = 0, 1, 10, 100, 600 y
   2000 kg/s, frente a la solución analítica; también comprueba que el
   método sea de orden 4.
-- `prueba_simulacion.f90`: `simular_caida` con esas betas, con un impacto
-  dentro del primer paso y con 1.5 cm y beta = 2000 kg/s, donde el paso
-  queda limitado por 0.2 m / beta (distancia final igual a la altura, y
-  tiempo y velocidad frente a la analítica); `refinar_impacto` desde un
-  estado exacto anterior al suelo; límite de pasos, paso inválido,
-  resultados no finitos y fallos del refinamiento; el aviso de no
-  convergencia del tiempo de impacto analítico.
+- `prueba_simulacion.f90`: `simular_caida` con H = 1500 m y beta = 0, 1,
+  10, 100 y 600 kg/s, con un impacto dentro del primer paso (H = 1 mm) y
+  con H = 1.5 cm y beta = 2000 kg/s, donde el paso queda limitado por
+  0.2 m / beta (distancia final igual a la altura, y tiempo y velocidad
+  frente a la analítica); beta = 2000 kg/s solo se prueba con 1.5 cm,
+  porque con 1500 m llega a la velocidad límite y no muestra el error de
+  RK4. Con H = 1 mm, que el contador `pasos_rk4` sume el paso del bucle y
+  las evaluaciones del refinamiento; `refinar_impacto` desde un estado
+  exacto anterior al suelo; límite de pasos, paso inválido, resultados no
+  finitos y fallos del refinamiento; el aviso de no convergencia del
+  tiempo de impacto analítico.
 - `prueba_busqueda.f90`: `buscar_beta` en el caso de estudio y con masa del
   equipo 0, con la velocidad a menos de 1e-6 m/s del objetivo; objetivo
   inalcanzable con 0.1 m, alcanzado sin resistencia y a 1.1 y 0.9
   tolerancias del borde de la viabilidad; todos los demás motivos de
-  fallo.
+  fallo; que el contador `pasos_rk4` sea la suma de los de sus
+  simulaciones, sin resistencia y con `max_busqueda = 1`.
 - `prueba_validacion.f90`: `validar_datos` con masas y alturas no válidas,
   `Inf`, `NaN` y una suma que desborda; `convertir_texto_a_real` con textos
   aceptados y rechazados.
@@ -399,13 +404,13 @@ OK  programa, caso de estudio: beta = m g / objetivo              |dif| = 1.550E
 OK  programa, caso de estudio: velocidad = 8 km/h                 |dif| = 2.000E-06  tol = 4.100E-06
 ...
 == Resumen ==
-  prueba_busqueda        51 aprobadas,    0 fallidas
+  prueba_busqueda        53 aprobadas,    0 fallidas
   prueba_constantes      14 aprobadas,    0 fallidas
   prueba_modelo          35 aprobadas,    0 fallidas
-  prueba_simulacion      71 aprobadas,    0 fallidas
+  prueba_simulacion      73 aprobadas,    0 fallidas
   prueba_validacion      64 aprobadas,    0 fallidas
   prueba_programa        32 aprobadas,    0 fallidas
-  Total                 267 aprobadas,    0 fallidas
+  Total                 271 aprobadas,    0 fallidas
   Problemas de compilacion: 0
 Resultado: todas las pruebas pasaron.
 ```
@@ -414,6 +419,15 @@ En `prueba_programa`, beta y la velocidad se leen de la salida con seis
 decimales, por eso su diferencia es la del valor impreso.
 
 ## Versionamiento
+
+### v0.7.16 — Precisiones en las instrucciones de las pruebas
+
+- Ejemplo y totales de la subsección "Pruebas" tomados de la salida real
+  con las pruebas de los contadores.
+- Aclara que beta = 2000 kg/s solo se prueba con H = 1.5 cm, no con
+  1500 m como daba a entender "con esas betas".
+- La lista de lo que cubre cada programa incluye los contadores
+  `pasos_rk4`.
 
 ### v0.7.15 — Pruebas de los contadores de pasos RK4
 
