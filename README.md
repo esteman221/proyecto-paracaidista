@@ -420,6 +420,16 @@ decimales, por eso su diferencia es la del valor impreso.
 
 ## Versionamiento
 
+### v0.8.4 — Uso de la IA en la implementación en Fortran
+
+- `docs/USO-DE-LA-IA.md` describe cómo se usó la IA en la versión en
+  Fortran: Claude Code con el modelo Claude, un orquestador y seis
+  agentes con tareas distintas.
+- Revisión cruzada de cada cambio por otro agente, con dos ejemplos de
+  lo que se corrigió.
+- Lo que aprobó el estudiante y la aclaración de que el diseño y los
+  diagramas no se modificaron.
+
 ### v0.8.3 — Respuesta de la investigación en Fortran
 
 - `investigacion/RESPUESTA.md` con el beta de Fortran, su comparación
