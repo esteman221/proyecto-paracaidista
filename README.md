@@ -291,6 +291,16 @@ El ejecutable queda más grande, pero no depende de esas DLL.
 
 ## Versionamiento
 
+### v0.7.5 — Pruebas del programa principal
+
+- Script `pruebas/fortran/prueba_programa.sh`, que recibe la ruta del
+  ejecutable y le entrega los datos por una tubería.
+- Comprueba por separado la salida estándar, la salida de errores y el
+  código de salida.
+- Caso de estudio, masa del equipo 0 y entradas con BOM, con CRLF o sin
+  salto de línea final; errores con texto no numérico, masa negativa,
+  altura 0.1 m y fin de archivo prematuro.
+
 ### v0.7.4 — Pruebas de validación de entradas
 
 - Programa `pruebas/fortran/prueba_validacion.f90`.
