@@ -389,7 +389,7 @@ contains
    !   El formato fijo F18.6 solo es adecuado en un rango intermedio:
    !   - Con 10 cifras enteras o más (beta crece con la masa y una masa
    !     absurda pero finita lo lleva ahí) se escribiría como asteriscos.
-   !   - Por debajo de 1e-3 conservaría menos de tres cifras significativas,
+   !   - Por debajo de 1e-3 conservaría tres cifras significativas o menos,
    !     y un valor como 1e-300 (beta con masa 1e-300) se vería como
    !     0.000000, como si fuera cero.
    !   Fuera de ese rango, o si el valor no es finito, se usa notación

@@ -336,6 +336,13 @@ junto con `-static`.
 
 ## Versionamiento
 
+### v0.6.20 — Precisiones en comentarios de Fortran
+
+- `mostrar_valor` aclara que, por debajo de 1e-3, el formato fijo
+  conserva tres cifras significativas o menos.
+- El encabezado de `compilar.sh` indica qué módulos usa `main`
+  directamente y cuáles solo de forma indirecta.
+
 ### v0.6.19 — Lectura tolerante al BOM en Fortran
 
 - `capturar_entrada` descarta la marca de orden de bytes de UTF-8

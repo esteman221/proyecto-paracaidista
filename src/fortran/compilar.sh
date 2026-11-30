@@ -33,7 +33,9 @@
 #     - simulacion usa constantes, tipos y modelo;
 #     - busqueda usa constantes, tipos y simulacion;
 #     - entrada_salida usa constantes y tipos;
-#     - main (el programa) usa todos los módulos anteriores.
+#     - main (el programa) usa directamente constantes, tipos, validacion,
+#       entrada_salida y busqueda; modelo y simulacion los usa solo de forma
+#       indirecta, a través de busqueda.
 #   Con otro orden la compilación falla porque falta un .mod.
 #
 # Salida:
