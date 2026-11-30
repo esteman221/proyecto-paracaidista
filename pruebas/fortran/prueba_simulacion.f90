@@ -12,6 +12,8 @@
 !       impacto en régimen transitorio): éxito, distancia final igual a la
 !       altura, y tiempo y velocidad de impacto frente a la solución
 !       analítica;
+!     - el contador pasos_rk4 de simular_caida con H = 1 mm: debe sumar el
+!       paso del bucle principal y las evaluaciones del refinamiento;
 !     - refinar_impacto llamado directamente desde un estado exacto
 !       anterior al suelo: dt entre 0 y h, distancia igual a la altura,
 !       tiempo adicional y velocidad frente a la analítica, y cantidad de
@@ -91,6 +93,7 @@ program prueba_simulacion
    end do
    call probar_simular_caida('simular_caida, H = 1 mm, beta = 0', altura_primer_paso, 0.0_rk, &
                              configuracion, fallos)
+   call probar_pasos_primer_paso(configuracion, fallos)
    call probar_simular_caida('simular_caida, H = 1.5 cm, beta = 2000', altura_transitoria, &
                              beta_transitoria, configuracion, fallos)
 
@@ -154,6 +157,62 @@ contains
                              velocidad_analitica(tiempo, masa, beta), cota_velocidad, fallos)
 
    end subroutine probar_simular_caida
+
+   ! --------------------------------------------------------------------------
+   ! probar_pasos_primer_paso (§9.6, §9.7)
+   !
+   ! Propósito:
+   !   Comprobar que pasos_rk4 de simular_caida cuenta TODAS las llamadas a
+   !   paso_rk4 (ver tipos.f90): las del bucle principal y las del
+   !   refinamiento. Con H = 1 mm y beta = 0 el primer paso ya alcanza el
+   !   suelo, así que el total se conoce sin depender de la integración:
+   !     pasos = 1 (bucle principal)
+   !           + techo(log2(h / tolerancia_tiempo)) (iteraciones de bisección)
+   !           + 1 (evaluación final en el punto medio)
+   !           = 1 + 21 + 1 = 23 con h = 0.02 s y 1e-8 s,
+   !   con la misma cuenta de la bisección que probar_refinar_impacto. Si el
+   !   contador no sumara el refinamiento daría 1, y sin la evaluación final,
+   !   22. Las 21 iteraciones no llegan a max_refinamientos (80).
+   !
+   ! Entradas:
+   !   configuracion : parámetros numéricos por defecto.
+   !
+   ! Entradas y salidas:
+   !   fallos : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_pasos_primer_paso(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      ! Pasos del bucle principal: el primero ya alcanza la altura (se
+      ! comprueba abajo como precondición).
+      integer, parameter :: pasos_bucle = 1
+      ! Evaluación final de refinar_impacto en el punto medio del intervalo.
+      integer, parameter :: evaluacion_final = 1
+
+      type(resultado_caida) :: resultado
+      real(rk) :: h, x_paso, v_paso
+      integer :: iteraciones_biseccion, pasos_esperados
+
+      h = paso_disenno(masa, 0.0_rk, configuracion)
+
+      ! Precondición: un paso de duración h desde el reposo alcanza H, así
+      ! que el bucle principal termina en su primer paso.
+      call paso_rk4(0.0_rk, 0.0_rk, masa, 0.0_rk, h, x_paso, v_paso)
+      call verificar_verdadero('simular_caida, H = 1 mm, beta = 0: precondicion un paso h alcanza H', &
+                               x_paso >= altura_primer_paso, fallos)
+
+      ! Cada iteración divide entre 2 el intervalo [0, h] hasta que su ancho
+      ! no supera la tolerancia.
+      iteraciones_biseccion = ceiling(log(h / configuracion%tolerancia_tiempo) / log(2.0_rk))
+      pasos_esperados = pasos_bucle + iteraciones_biseccion + evaluacion_final
+
+      resultado = simular_caida(masa, altura_primer_paso, 0.0_rk, configuracion)
+
+      call verificar_entero('simular_caida, H = 1 mm, beta = 0: pasos de paso_rk4', &
+                            int(resultado%pasos_rk4), pasos_esperados, fallos)
+
+   end subroutine probar_pasos_primer_paso
 
    ! --------------------------------------------------------------------------
    ! estado_previo_al_impacto

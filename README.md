@@ -415,6 +415,15 @@ decimales, por eso su diferencia es la del valor impreso.
 
 ## Versionamiento
 
+### v0.7.15 — Pruebas de los contadores de pasos RK4
+
+- `prueba_simulacion` comprueba que `pasos_rk4` de `simular_caida` sume
+  el bucle principal y el refinamiento: con H = 1 mm, 1 + 21 + 1 = 23.
+- `prueba_busqueda` comprueba que `pasos_rk4` de `buscar_beta` sea la
+  suma de sus simulaciones: sin resistencia y con `max_busqueda = 1`.
+- Los betas de esa suma se calculan desde la masa, como en §10.4 y §10.5.
+- Detectan un contador que omita el refinamiento o que quede en 0.
+
 ### v0.7.14 — Prueba del punto medio en la bisección de beta
 
 - `prueba_busqueda` comprueba que, con `max_busqueda = 1`, el último

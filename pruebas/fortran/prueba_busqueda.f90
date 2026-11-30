@@ -16,7 +16,10 @@
 !     - los demás motivos de fallo: viabilidad no finita, límite superior
 !       inválido, solución no encerrada, límite de iteraciones, precisión
 !       insuficiente de la caída libre y fallo de una simulación, tanto al
-!       encerrar la solución como al comprobar la viabilidad.
+!       encerrar la solución como al comprobar la viabilidad;
+!     - el contador pasos_rk4 de la búsqueda (fuera del diseño, ver
+!       tipos.f90): la suma de los de cada simulación, con una sola
+!       simulación (sin resistencia) y con cinco (max_busqueda = 1).
 !
 ! Relación con el diseño (docs/disenno-algoritmo.md):
 !   - §10.2: criterio |v_impacto - objetivo| <= 1e-6 m/s.
@@ -40,7 +43,8 @@
 program prueba_busqueda
    use, intrinsic :: iso_fortran_env, only: int64
    use constantes, only: rk, gravedad, velocidad_objetivo, tiempo_referencia
-   use tipos, only: configuracion_numerica, resultado_busqueda
+   use tipos, only: configuracion_numerica, resultado_caida, resultado_busqueda
+   use simulacion, only: simular_caida
    use busqueda, only: buscar_beta
    use solucion_analitica, only: velocidad_analitica, tiempo_impacto_analitico, &
                                  paso_disenno, cotas_impacto
@@ -164,7 +168,9 @@ contains
    !   Con H = objetivo² / (2 g), la caída libre llega justo al objetivo:
    !   basta beta = 0, confirmado con una sola simulación. Su velocidad
    !   difiere del objetivo en g * 5e-9 m/s como mucho (localización del
-   !   impacto), muy por debajo de la tolerancia.
+   !   impacto), muy por debajo de la tolerancia. Como es la única
+   !   simulación, el total de pasos_rk4 de la búsqueda debe ser el de esa
+   !   simulación, que es la que queda en resultado%caida.
    !
    ! Entradas y salidas:
    !   configuracion : parámetros por defecto.
@@ -188,6 +194,8 @@ contains
       call verificar_cercano('buscar_beta, H = v^2/(2 g): v = objetivo', resultado%caida%v, &
                              velocidad_objetivo, configuracion%tolerancia_velocidad, fallos)
       call verificar_entero('buscar_beta, H = v^2/(2 g): simulaciones', resultado%simulaciones, 1, fallos)
+      call verificar_entero('buscar_beta, H = v^2/(2 g): pasos_rk4 = los de la simulacion', &
+                            int(resultado%pasos_rk4), int(resultado%caida%pasos_rk4), fallos)
 
    end subroutine probar_sin_resistencia
 
@@ -416,6 +424,10 @@ contains
    !   4 m / (1 s) = 520 kg/s, exacto en binario: tolerancia 0. Otra
    !   división del intervalo también encerraría la solución y el resultado
    !   final cumpliría la tolerancia, así que solo este caso la detecta.
+   !   El total de pasos_rk4 de la búsqueda debe ser la suma de pasos_rk4 de
+   !   esas cinco simulaciones, que se repiten aquí con simular_caida (dan
+   !   145479 pasos). Sus betas se calculan desde la masa como en §10.4 y
+   !   §10.5, no se escriben como literales.
    !
    ! Entradas y salidas:
    !   configuracion : parámetros por defecto (se usa una copia modificada).
@@ -425,12 +437,39 @@ contains
       type(configuracion_numerica), intent(in) :: configuracion
       integer, intent(inout) :: fallos
 
+      ! Simulaciones del encierro: m / (1 s) y sus tres duplicaciones; la
+      ! cuarta (1040 kg/s) ya da una velocidad menor que el objetivo.
+      integer, parameter :: simulaciones_encierro = 4
+
       type(configuracion_numerica) :: una_iteracion
       type(resultado_busqueda) :: resultado
+      type(resultado_caida) :: caida
+      ! Betas de las simulaciones de la búsqueda, en el orden en que se
+      ! ejecutan, en kg/s: las del encierro y la del punto medio.
+      real(rk) :: betas_simulados(simulaciones_encierro + 1)
+      integer(int64) :: pasos_esperados
+      integer :: k
 
       una_iteracion = configuracion
       una_iteracion%max_busqueda = 1
       resultado = buscar_beta(masa_caso, altura, velocidad_objetivo, una_iteracion)
+
+      ! Encierro (§10.4): el límite superior parte de m / tiempo_referencia
+      ! y se duplica.
+      betas_simulados(1) = masa_caso / tiempo_referencia
+      do k = 2, simulaciones_encierro
+         betas_simulados(k) = 2.0_rk * betas_simulados(k - 1)
+      end do
+      ! Bisección (§10.5): punto medio de [0, último límite superior].
+      betas_simulados(simulaciones_encierro + 1) = betas_simulados(simulaciones_encierro) / 2.0_rk
+
+      ! Se usa la misma configuración que la búsqueda (max_busqueda no
+      ! interviene en simular_caida), para repetir exactamente cada caída.
+      pasos_esperados = 0_int64
+      do k = 1, size(betas_simulados)
+         caida = simular_caida(masa_caso, altura, betas_simulados(k), una_iteracion)
+         pasos_esperados = pasos_esperados + caida%pasos_rk4
+      end do
 
       call verificar_verdadero('buscar_beta, max_busqueda = 1: sin exito', &
                                .not. resultado%exito, fallos)
@@ -440,6 +479,8 @@ contains
                             resultado%simulaciones, 5, fallos)
       call verificar_cercano('buscar_beta, max_busqueda = 1: beta = punto medio de [0, 1040]', &
                              resultado%beta, 4.0_rk * masa_caso / tiempo_referencia, 0.0_rk, fallos)
+      call verificar_entero('buscar_beta, max_busqueda = 1: pasos_rk4 = suma de las simulaciones', &
+                            int(resultado%pasos_rk4), int(pasos_esperados), fallos)
 
    end subroutine probar_limite_iteraciones
 
