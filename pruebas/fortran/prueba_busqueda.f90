@@ -39,7 +39,7 @@
 ! =============================================================================
 program prueba_busqueda
    use, intrinsic :: iso_fortran_env, only: int64
-   use constantes, only: rk, gravedad, velocidad_objetivo
+   use constantes, only: rk, gravedad, velocidad_objetivo, tiempo_referencia
    use tipos, only: configuracion_numerica, resultado_busqueda
    use busqueda, only: buscar_beta
    use solucion_analitica, only: velocidad_analitica, tiempo_impacto_analitico, &
@@ -412,6 +412,10 @@ contains
    !   tolerancia. Simulaciones: el encierro prueba 130, 260, 520 y
    !   1040 kg/s (velocidades límite 9.81, 4.91, 2.45 y 1.23 m/s; la última
    !   ya es menor que el objetivo) y la bisección prueba 520: cinco.
+   !   El último candidato es el punto medio de [0, 1040] (§10.5, paso 1),
+   !   4 m / (1 s) = 520 kg/s, exacto en binario: tolerancia 0. Otra
+   !   división del intervalo también encerraría la solución y el resultado
+   !   final cumpliría la tolerancia, así que solo este caso la detecta.
    !
    ! Entradas y salidas:
    !   configuracion : parámetros por defecto (se usa una copia modificada).
@@ -434,6 +438,8 @@ contains
                            'Limite de iteraciones de busqueda alcanzado', fallos)
       call verificar_entero('buscar_beta, max_busqueda = 1: simulaciones', &
                             resultado%simulaciones, 5, fallos)
+      call verificar_cercano('buscar_beta, max_busqueda = 1: beta = punto medio de [0, 1040]', &
+                             resultado%beta, 4.0_rk * masa_caso / tiempo_referencia, 0.0_rk, fallos)
 
    end subroutine probar_limite_iteraciones
 

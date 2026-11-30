@@ -399,13 +399,13 @@ OK  programa, caso de estudio: beta = m g / objetivo              |dif| = 1.550E
 OK  programa, caso de estudio: velocidad = 8 km/h                 |dif| = 2.000E-06  tol = 4.100E-06
 ...
 == Resumen ==
-  prueba_busqueda        50 aprobadas,    0 fallidas
+  prueba_busqueda        51 aprobadas,    0 fallidas
   prueba_constantes      14 aprobadas,    0 fallidas
   prueba_modelo          35 aprobadas,    0 fallidas
   prueba_simulacion      71 aprobadas,    0 fallidas
   prueba_validacion      64 aprobadas,    0 fallidas
   prueba_programa        32 aprobadas,    0 fallidas
-  Total                 266 aprobadas,    0 fallidas
+  Total                 267 aprobadas,    0 fallidas
   Problemas de compilacion: 0
 Resultado: todas las pruebas pasaron.
 ```
@@ -414,6 +414,15 @@ En `prueba_programa`, beta y la velocidad se leen de la salida con seis
 decimales, por eso su diferencia es la del valor impreso.
 
 ## Versionamiento
+
+### v0.7.14 — Prueba del punto medio en la bisección de beta
+
+- `prueba_busqueda` comprueba que, con `max_busqueda = 1`, el último
+  candidato sea exactamente el punto medio de [0, 1040] kg/s (§10.5).
+- Una división del intervalo distinta de la mitad sigue dando un
+  resultado dentro de la tolerancia, así que ningún otro caso la
+  detectaba desde que la prueba del programa compara números.
+- Totales del ejemplo de la subsección "Pruebas" actualizados.
 
 ### v0.7.13 — Actualización de las instrucciones de las pruebas
 
