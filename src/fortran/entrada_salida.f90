@@ -215,6 +215,17 @@ contains
    !     compilador informara fin de archivo (iostat_end), el estándar deja
    !     indefinido el texto leído, por lo que esa entrada se cuenta como no
    !     capturada.
+   !   - pad='yes' se indica en la propia lectura para no depender del modo
+   !     con que el compilador preconecta input_unit: así, al llegar al fin
+   !     de la línea (iostat_eor), el resto del texto queda relleno con
+   !     espacios, como el estándar define para ese modo.
+   !   - Si la línea empieza con la marca de orden de bytes (BOM) de UTF-8,
+   !     los bytes EF BB BF, se descarta. Windows PowerShell 5.1 con la
+   !     consola en UTF-8 (página 65001) la antepone a la entrada al
+   !     encadenar datos ('80','50','1500' | paracaidista.exe) o al usar
+   !     Get-Content, y sin este paso el primer valor se rechazaría. Se
+   !     comprueba en todas las líneas porque un BOM nunca forma parte de un
+   !     número.
    !   - Si la línea termina en un retorno de carro (archivo con finales
    !     CRLF leído en Linux), ese carácter pertenece al fin de línea y no
    !     al dato, por lo que se elimina. gfortran en Windows ya lo elimina.
@@ -223,6 +234,12 @@ contains
       character(len=*), intent(in) :: indicacion
       character(len=*), intent(out) :: texto
       logical, intent(out) :: capturada
+
+      ! Marca de orden de bytes de UTF-8 (EF BB BF). Se usa char y no
+      ! achar porque el estándar solo define achar entre 0 y 127; char toma
+      ! la posición en la secuencia de caracteres del procesador, que en
+      ! gfortran son los bytes de 0 a 255.
+      character(len=*), parameter :: marca_bom = char(239) // char(187) // char(191)
 
       ! Resultado de la lectura de la línea y del descarte de su resto.
       integer :: estado, estado_resto
@@ -234,12 +251,21 @@ contains
 
       texto = ''
       leidos = 0
-      read(input_unit, '(A)', advance='no', size=leidos, iostat=estado) texto
+      read(input_unit, '(A)', advance='no', pad='yes', size=leidos, iostat=estado) texto
 
       if (estado == iostat_eor) then
 
          ! La línea está completa.
          capturada = .true.
+
+         ! Se descarta un BOM inicial; el resto se desplaza al principio
+         ! (la asignación con solapamiento es válida en Fortran).
+         if (leidos >= len(marca_bom)) then
+            if (texto(1:len(marca_bom)) == marca_bom) then
+               texto = texto(len(marca_bom) + 1:)
+               leidos = leidos - len(marca_bom)
+            end if
+         end if
 
          if (leidos > 0) then
             if (texto(leidos:leidos) == achar(13)) then

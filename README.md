@@ -336,6 +336,14 @@ junto con `-static`.
 
 ## Versionamiento
 
+### v0.6.19 — Lectura tolerante al BOM en Fortran
+
+- `capturar_entrada` descarta la marca de orden de bytes de UTF-8
+  (EF BB BF) al inicio de una línea, que Windows PowerShell 5.1 antepone
+  a la entrada encadenada con la consola en UTF-8.
+- La lectura no avanzante indica `pad='yes'` para no depender del modo
+  con que se preconecta la entrada estándar.
+
 ### v0.6.18 — Instrucciones de compilación y uso en Fortran
 
 - Sección "Compilación y uso (Fortran)" en el README: requisitos,
