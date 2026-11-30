@@ -420,6 +420,19 @@ decimales, por eso su diferencia es la del valor impreso.
 
 ## Versionamiento
 
+### v0.8.1 — Script de medición de la latencia en Fortran
+
+- `investigacion/demos/fortran/medir.sh`: comprueba que el demo compile
+  sin advertencias y luego lo compila con `-O0` y con `-O2`, sin
+  `-fcheck`, para medir.
+- Ejecuta ambas versiones con el caso de estudio; las repeticiones se
+  indican con un argumento o con `REPETICIONES` (por defecto 30).
+- Registra el sistema operativo, el procesador, la memoria, el plan de
+  energía, la carga, el compilador, las banderas y la fecha.
+- Genera en `investigacion/resultados/` el resumen `.md`, los tiempos
+  en `.csv` y las salidas del demo.
+- `.gitattributes` con finales LF para los scripts `.sh`.
+
 ### v0.8 — Demo de latencia en Fortran
 
 - Programa `investigacion/demos/fortran/demo_latencia.f90`, no
