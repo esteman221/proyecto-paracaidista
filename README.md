@@ -291,6 +291,16 @@ El ejecutable queda más grande, pero no depende de esas DLL.
 
 ## Versionamiento
 
+### v0.7.1 — Pruebas de RK4 contra la solución analítica
+
+- Programa `pruebas/fortran/prueba_modelo.f90`.
+- `calcular_derivadas` con valores de resultado exacto y en la velocidad
+  límite; `paso_rk4` con h = 0.
+- Integración con el paso del diseño hasta 10 s, con beta = 0, 1, 10,
+  100 y 600 kg/s, frente a la solución analítica: estado final y error
+  máximo del recorrido.
+- Orden observado de RK4 al dividir el paso entre 2.
+
 ### v0.7 — Base de pruebas en Fortran
 
 - Carpeta `pruebas/fortran/` con el módulo `aserciones`, que informa cada
