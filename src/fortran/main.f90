@@ -50,8 +50,6 @@ program paracaidista
    configuracion = configuracion_numerica()
    objetivo = velocidad_objetivo
 
-   write(*, '(A)') 'Simulacion de caida amortiguada'
-
    call leer_datos(masa_persona, masa_equipo, altura, lectura_correcta)
 
    if (lectura_correcta) then

@@ -38,6 +38,16 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.15 — Correcciones de la salida de resultados en Fortran
+
+- La notación científica usa `ES18.6E3`, para que la letra E aparezca
+  también con exponentes de tres cifras.
+- Los valores entre 0 y 1e-3 se muestran en notación científica en
+  lugar de verse como 0.000000; el cero conserva el formato fijo.
+- `mostrar_error` empieza con una línea en blanco para no quedar
+  pegado a la última indicación cuando la entrada se redirige.
+- `main.f90` ya no imprime un título fuera del diagrama 01.
+
 ### v0.6.14 — Correcciones de la lectura de datos en Fortran
 
 - `capturar_entrada` lee cada línea sin avanzar (`advance='no'`) para

@@ -331,24 +331,40 @@ contains
    !   unidad   : unidad del valor (por ejemplo "kg/s").
    !
    ! Notas:
-   !   El formato fijo F18.6 muestra hasta 10 cifras enteras con signo. Un
-   !   valor mayor (beta crece con la masa y una masa absurda pero finita lo
-   !   lleva ahí) se escribiría como asteriscos; para que nunca se pierda el
-   !   dato se cambia a notación científica (ES18.6) fuera de ese rango o si
-   !   el valor no es finito.
+   !   El formato fijo F18.6 solo es adecuado en un rango intermedio:
+   !   - Con 10 cifras enteras o más (beta crece con la masa y una masa
+   !     absurda pero finita lo lleva ahí) se escribiría como asteriscos.
+   !   - Por debajo de 1e-3 conservaría menos de tres cifras significativas,
+   !     y un valor como 1e-300 (beta con masa 1e-300) se vería como
+   !     0.000000, como si fuera cero.
+   !   Fuera de ese rango, o si el valor no es finito, se usa notación
+   !   científica ES18.6E3. Su exponente siempre tiene tres cifras y lleva la
+   !   letra E; con ES18.6, gfortran omite la E en los exponentes de tres
+   !   cifras ("4.414501+300"). El cero se sigue mostrando como 0.000000.
    ! --------------------------------------------------------------------------
    subroutine mostrar_valor(etiqueta, valor, unidad)
       character(len=*), intent(in) :: etiqueta
       real(rk), intent(in) :: valor
       character(len=*), intent(in) :: unidad
 
-      ! Límite del formato fijo, en las unidades del valor.
-      real(rk), parameter :: limite_formato_fijo = 1.0e10_rk
+      ! Rango del formato fijo, en las unidades del valor: desde
+      ! minimo_formato_fijo (incluido) hasta maximo_formato_fijo (excluido).
+      real(rk), parameter :: minimo_formato_fijo = 1.0e-3_rk
+      real(rk), parameter :: maximo_formato_fijo = 1.0e10_rk
 
-      if (abs(valor) < limite_formato_fijo) then
+      logical :: formato_fijo
+
+      ! "abs(valor) <= 0" reconoce el cero sin comparar reales con igualdad
+      ! (-Wcompare-reals). Con NaN todas las comparaciones son falsas, así
+      ! que NaN e infinito van a la notación científica.
+      formato_fijo = (abs(valor) >= minimo_formato_fijo &
+                      .and. abs(valor) < maximo_formato_fijo) &
+                     .or. abs(valor) <= 0.0_rk
+
+      if (formato_fijo) then
          write(output_unit, '(A, T35, F18.6, 1X, A)') etiqueta, valor, unidad
       else
-         write(output_unit, '(A, T35, ES18.6, 1X, A)') etiqueta, valor, unidad
+         write(output_unit, '(A, T35, ES18.6E3, 1X, A)') etiqueta, valor, unidad
       end if
 
    end subroutine mostrar_valor
@@ -409,13 +425,19 @@ contains
    !             llama aplica trim a los motivos de largo fijo).
    !
    ! Salidas:
-   !   Solo texto en la salida de errores, con la forma "Error: <mensaje>".
+   !   Una línea en blanco en la salida estándar y el texto
+   !   "Error: <mensaje>" en la salida de errores.
    ! --------------------------------------------------------------------------
    subroutine mostrar_error(mensaje)
       character(len=*), intent(in) :: mensaje
 
-      ! Lo pendiente de la salida estándar (las indicaciones) se vacía
-      ! primero para que, en la misma consola, el error aparezca después.
+      ! La línea en blanco cumple el mismo papel que en mostrar_resultados:
+      ! con la entrada redirigida, la última indicación no termina en salto
+      ! de línea y el error quedaría pegado a ella. Va en la salida estándar,
+      ! donde están las indicaciones, para que la salida de errores contenga
+      ! solo el mensaje. Luego se vacía esa salida para que, en la misma
+      ! consola, el error aparezca después.
+      write(output_unit, '(A)') ''
       flush(output_unit)
       write(error_unit, '(A, A)') 'Error: ', mensaje
 
