@@ -38,6 +38,14 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.16 — Comentarios de entrada y salida según la revisión
+
+- Precondiciones documentadas en `capturar_entrada`, `mostrar_valor` y
+  `mostrar_error`, y salidas en `mostrar_valor` (etiqueta de 34
+  caracteres o menos por el `T35`).
+- Se explica por qué `convertir_texto_a_real` es pública: pruebas
+  unitarias y reutilización en el demo de latencia.
+
 ### v0.6.15 — Correcciones de la salida de resultados en Fortran
 
 - La notación científica usa `ES18.6E3`, para que la letra E aparezca

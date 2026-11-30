@@ -30,6 +30,11 @@ module entrada_salida
    implicit none
    private
 
+   ! convertir_texto_a_real es pública aunque en el programa solo la use
+   ! leer_datos: así las pruebas unitarias comprueban la conversión sin
+   ! pasar por la consola, y el demo de latencia de investigacion/, que lee
+   ! sus datos como argumentos de la línea de comandos, la reutiliza para
+   ! convertirlos con las mismas reglas que el programa.
    public :: convertir_texto_a_real
    public :: leer_datos
    public :: mostrar_resultados
@@ -99,6 +104,11 @@ contains
    !
    ! Precondiciones:
    !   Ninguna; cualquier texto es aceptado como entrada.
+   !
+   ! Visibilidad:
+   !   Pública para las pruebas unitarias y para el demo de latencia, que
+   !   convierte con ella sus argumentos de la línea de comandos (ver la
+   !   declaración public al inicio del módulo).
    ! --------------------------------------------------------------------------
    pure subroutine convertir_texto_a_real(texto, valor, correcto)
       character(len=*), intent(in) :: texto
@@ -179,6 +189,13 @@ contains
    !               hubo fin de archivo o error de lectura, o si la línea
    !               tiene len(texto) caracteres o más: no cabe completa y no se
    !               puede saber si el resto era parte del número.
+   !
+   ! Precondiciones:
+   !   - len(texto) > 0; leer_datos pasa textos de largo_entrada caracteres.
+   !   - La entrada estándar (input_unit) y la salida estándar (output_unit)
+   !     son las unidades preconectadas, con acceso secuencial y formato.
+   !   - indicacion está en ASCII, sin tildes, como todos los mensajes de
+   !     consola del proyecto.
    !
    ! Notas:
    !   - flush asegura que la indicación aparezca antes de esperar la
@@ -326,9 +343,21 @@ contains
    !   en una columna y seis decimales.
    !
    ! Entradas:
-   !   etiqueta : descripción del dato (ASCII, de hasta 32 caracteres).
+   !   etiqueta : descripción del dato (ASCII, de 34 caracteres o menos).
    !   valor    : número que se muestra, en la unidad indicada.
    !   unidad   : unidad del valor (por ejemplo "kg/s").
+   !
+   ! Salidas:
+   !   Una línea en la salida estándar: la etiqueta desde la columna 1, el
+   !   valor en las columnas 35 a 52 (alineado a la derecha, 18 caracteres),
+   !   un espacio y la unidad.
+   !
+   ! Precondiciones:
+   !   - len(etiqueta) <= 34: el descriptor T35 lleva la escritura a la
+   !     columna 35 y, con una etiqueta más larga, el valor sobrescribiría
+   !     su final. Las etiquetas actuales miden 32 caracteres o menos.
+   !   - etiqueta y unidad están en ASCII, sin tildes.
+   !   - valor puede ser cualquier real, incluso cero, infinito o NaN.
    !
    ! Notas:
    !   El formato fijo F18.6 solo es adecuado en un rango intermedio:
@@ -427,6 +456,13 @@ contains
    ! Salidas:
    !   Una línea en blanco en la salida estándar y el texto
    !   "Error: <mensaje>" en la salida de errores.
+   !
+   ! Precondiciones:
+   !   - mensaje está en ASCII, sin tildes, y no termina en espacios; si
+   !     viene de un motivo de largo fijo (largo_motivo), quien llama aplica
+   !     trim.
+   !   - Ninguna sobre el estado del programa: main la usa en cualquiera de
+   !     sus tres ramas de error (lectura, validación y búsqueda).
    ! --------------------------------------------------------------------------
    subroutine mostrar_error(mensaje)
       character(len=*), intent(in) :: mensaje
