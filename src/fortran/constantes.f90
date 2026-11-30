@@ -46,9 +46,14 @@ module constantes
    real(rk), parameter :: factor_kmh = 3.6_rk
 
    ! Velocidad de aterrizaje deseada, en km/h (dato del problema). Se guarda
-   ! en km/h, como la da el enunciado; el programa principal la convierte
-   ! a m/s (objetivo = 8 / 3.6 m/s) antes de llamar a buscar_beta.
+   ! en km/h, como la da el enunciado; su valor en m/s es
+   ! velocidad_objetivo, definida a continuación.
    real(rk), parameter :: velocidad_objetivo_kmh = 8.0_rk
+
+   ! Velocidad objetivo en m/s: el dato 8 / 3.6 m/s de §4 y §10.2 del diseño
+   ! y del diagrama 01-main.svg. Se calcula una sola vez aquí para que main,
+   ! las pruebas y el demo de latencia usen exactamente el mismo valor.
+   real(rk), parameter, public :: velocidad_objetivo = velocidad_objetivo_kmh / factor_kmh
 
    ! Largo fijo de los mensajes "motivo" con los que cada función explica
    ! su resultado. Se usan los textos ASCII, sin tildes, del pseudocódigo

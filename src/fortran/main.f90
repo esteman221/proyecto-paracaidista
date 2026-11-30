@@ -23,7 +23,7 @@
 !   del equipo (kg) y la altura inicial (m), una por línea.
 ! =============================================================================
 program paracaidista
-   use constantes, only: rk, largo_motivo, velocidad_objetivo_kmh, factor_kmh
+   use constantes, only: rk, largo_motivo, velocidad_objetivo
    use tipos, only: configuracion_numerica, resultado_busqueda
    use validacion, only: validar_datos
    use entrada_salida, only: leer_datos, mostrar_resultados, mostrar_error
@@ -48,7 +48,7 @@ program paracaidista
 
    ! Establecer configuración numérica y velocidad objetivo (8 / 3.6 m/s).
    configuracion = configuracion_numerica()
-   objetivo = velocidad_objetivo_kmh / factor_kmh
+   objetivo = velocidad_objetivo
 
    write(*, '(A)') 'Simulacion de caida amortiguada'
 

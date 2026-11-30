@@ -38,6 +38,13 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.13 — Constante de la velocidad objetivo en Fortran
+
+- Constante `velocidad_objetivo` (8 / 3.6 m/s) en
+  `src/fortran/constantes.f90`, calculada a partir de los km/h.
+- `main.f90` usa esa constante en lugar de calcular la división, para
+  que el programa, las pruebas y el demo usen el mismo valor.
+
 ### v0.6.12 — Comentarios del núcleo según la revisión
 
 - `calcular_derivadas` y `paso_rk4` documentan por qué son subrutinas
