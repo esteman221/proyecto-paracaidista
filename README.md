@@ -291,6 +291,16 @@ El ejecutable queda más grande, pero no depende de esas DLL.
 
 ## Versionamiento
 
+### v0.7.4 — Pruebas de validación de entradas
+
+- Programa `pruebas/fortran/prueba_validacion.f90`.
+- `validar_datos`: rechazo de masas de la persona y alturas 0 o
+  negativas, de masas del equipo negativas, de `Inf` y `NaN` y de una
+  suma de masas que desborda, con el motivo exacto; aceptación de la
+  masa del equipo 0 y del caso de estudio.
+- `convertir_texto_a_real`: textos que son un número, con espacios,
+  tabuladores, exponentes `e` y `d` o signo, y textos que no lo son.
+
 ### v0.7.3 — Pruebas de buscar_beta
 
 - Programa `pruebas/fortran/prueba_busqueda.f90`.
