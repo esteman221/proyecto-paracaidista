@@ -418,7 +418,68 @@ Resultado: todas las pruebas pasaron.
 En `prueba_programa`, beta y la velocidad se leen de la salida con seis
 decimales, por eso su diferencia es la del valor impreso.
 
+### Demo de latencia
+
+`investigacion/demos/fortran/demo_latencia.f90` responde en Fortran la
+pregunta de investigación: busca beta, por defecto para el caso de
+estudio, y mide cuánto tarda. Solo mide la llamada a `buscar_beta`, con
+`system_clock`: tras una búsqueda de calentamiento sin medir, la repite
+N veces y mide cada repetición por separado. Para medir, en Windows
+desde Git Bash o MSYS2:
+
+```bash
+bash investigacion/demos/fortran/medir.sh [repeticiones]
+```
+
+Por defecto hace 30 repeticiones; el compilador se elige con `FC`. El
+script comprueba que el demo compile sin advertencias con las banderas
+por defecto de `compilar.sh`, compila sin `-fcheck` una versión con
+`-O0` y otra con `-O2`, en `build/demo-fortran/O0/` y
+`build/demo-fortran/O2/`, y ejecuta ambas con el caso de estudio. Deja
+en `investigacion/resultados/` el resumen `fortran-latencia.md`, los
+tiempos en `fortran-latencia.csv` y las salidas del demo. Esos archivos
+están versionados: cada ejecución los reemplaza.
+
+Después, cada versión se puede ejecutar directamente (en Linux, sin
+`.exe`; la carpeta `bin` de gfortran debe estar en el PATH):
+
+```bash
+build/demo-fortran/O2/demo_latencia.exe [masa_persona [masa_equipo [altura [repeticiones]]]]
+```
+
+Los argumentos son opcionales y van en ese orden; los que faltan toman
+los valores del caso de estudio: 80 kg, 50 kg, 1500 m y 30
+repeticiones. Con un dato no válido, el demo escribe el error y la forma
+de uso en la salida de errores y termina con código 1. No crea archivos:
+su salida son líneas `clave = valor` y un bloque CSV con el tiempo de
+cada repetición. Ejemplo real, con partes omitidas (`...`):
+
+```text
+$ build/demo-fortran/O2/demo_latencia.exe 80 50 1500 3
+...
+beta_kg_s                  = 573.885154724
+...
+latencia_promedio_ms       = 17.780767
+...
+repeticion,ms
+1,16.406300
+2,18.211500
+3,18.724500
+```
+
+La respuesta de la investigación está en `investigacion/RESPUESTA.md`,
+y las mediciones completas, en `investigacion/resultados/`.
+
 ## Versionamiento
+
+### v0.8.5 — Instrucciones del demo en Fortran
+
+- Subsección "Demo de latencia" en "Compilación y uso (Fortran)": qué
+  mide el demo, qué compila `medir.sh` y dónde deja los resultados.
+- Ejecución directa del demo, con sus argumentos opcionales, sus
+  valores por defecto y un fragmento real de su salida.
+- Referencias a `investigacion/RESPUESTA.md` y a
+  `investigacion/resultados/`.
 
 ### v0.8.4 — Uso de la IA en la implementación en Fortran
 
