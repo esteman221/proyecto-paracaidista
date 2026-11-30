@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Archivo : compilar.sh
+# Proyecto: Simulación de caída amortiguada (implementación en Fortran 2008)
+#
+# Propósito:
+#   Compilar la implementación en Fortran y generar el ejecutable
+#   build/fortran/paracaidista (paracaidista.exe en Windows).
+#
+# Uso (desde cualquier directorio; funciona en Git Bash, MSYS2 y Linux):
+#   bash src/fortran/compilar.sh
+#   FC=gfortran-14 bash src/fortran/compilar.sh
+#   FFLAGS="-std=f2008 -Wall -Wextra -pedantic -fcheck=all -O2" bash src/fortran/compilar.sh
+#
+# Variables de entorno:
+#   FC     : compilador de Fortran (por defecto gfortran).
+#   FFLAGS : banderas de compilación y enlace (por defecto
+#            -std=f2008 -Wall -Wextra -pedantic -fcheck=all).
+#
+# Orden de compilación:
+#   constantes -> tipos -> modelo -> simulacion -> busqueda -> validacion
+#   -> entrada_salida -> main
+#   En Fortran, "use modulo" lee el archivo .mod que el compilador genera al
+#   compilar ese módulo; por eso cada archivo debe compilarse después de los
+#   módulos que usa, y los .mod deben existir antes:
+#     - tipos, modelo y validacion usan constantes;
+#     - simulacion usa constantes, tipos y modelo;
+#     - busqueda usa constantes, tipos y simulacion;
+#     - entrada_salida usa constantes y tipos;
+#     - main (el programa) usa todos los módulos anteriores.
+#   Con otro orden la compilación falla porque falta un .mod.
+#
+# Salida:
+#   build/fortran/ en la raíz del repositorio: objetos (.o), módulos (.mod,
+#   ubicados con -J, opción de gfortran) y el ejecutable. build/ no se
+#   versiona (.gitignore).
+#
+# Nota: este archivo debe conservar finales de línea LF; con CRLF, bash no
+# puede interpretarlo.
+# =============================================================================
+set -euo pipefail
+
+# Las rutas se calculan desde la ubicación del script y no desde el
+# directorio actual, para que funcione sin importar desde dónde se llame.
+directorio_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+raiz="$(cd "$directorio_script/../.." && pwd)"
+
+FC="${FC:-gfortran}"
+FFLAGS="${FFLAGS:--std=f2008 -Wall -Wextra -pedantic -fcheck=all}"
+
+# Las banderas se separan en palabras una sola vez, en un arreglo, para
+# pasarlas al compilador sin depender de expansiones sin comillas.
+read -r -a banderas <<< "$FFLAGS"
+
+# En Windows (Git Bash/MSYS2/Cygwin) los ejecutables llevan sufijo .exe.
+case "$(uname -s)" in
+   MINGW* | MSYS* | CYGWIN*) sufijo=".exe" ;;
+   *) sufijo="" ;;
+esac
+
+if ! command -v "$FC" > /dev/null 2>&1; then
+   echo "Error: no se encontro el compilador '$FC'. Instalelo o indique otro con FC." >&2
+   exit 1
+fi
+
+# Se trabaja desde la raíz para que los comandos mostrados usen rutas
+# relativas cortas (la ruta del repositorio puede contener espacios).
+cd "$raiz"
+fuentes="src/fortran"
+salida="build/fortran"
+ejecutable="$salida/paracaidista$sufijo"
+
+# Muestra un comando y lo ejecuta; si falla, termina el script con error.
+ejecutar() {
+   echo "$*"
+   if ! "$@"; then
+      echo "Error: fallo la compilacion." >&2
+      exit 1
+   fi
+}
+
+# Orden de dependencia explicado en el encabezado.
+modulos=(constantes tipos modelo simulacion busqueda validacion entrada_salida main)
+
+mkdir -p "$salida"
+
+objetos=()
+for modulo in "${modulos[@]}"; do
+   ejecutar "$FC" "${banderas[@]}" -J "$salida" -c "$fuentes/$modulo.f90" -o "$salida/$modulo.o"
+   objetos+=("$salida/$modulo.o")
+done
+
+ejecutar "$FC" "${banderas[@]}" "${objetos[@]}" -o "$ejecutable"
+
+echo "Ejecutable generado: $ejecutable"

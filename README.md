@@ -38,6 +38,13 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.11 — Script de compilación en Fortran
+
+- Script `src/fortran/compilar.sh` que compila los módulos en orden de
+  dependencia y genera `build/fortran/paracaidista`.
+- Compilador y banderas configurables con `FC` y `FFLAGS`.
+- Funciona desde cualquier directorio en Git Bash, MSYS2 y Linux.
+
 ### v0.6.10 — Programa principal en Fortran
 
 - Archivo `src/fortran/main.f90` con el programa `paracaidista`.
