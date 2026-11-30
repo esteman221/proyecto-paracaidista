@@ -304,39 +304,54 @@ El compilador se elige con `FC`, como en `compilar.sh` (por defecto,
 `-std=f2008 -Wall -Wextra -pedantic -fcheck=all`, porque las pruebas deben
 compilar sin advertencias con ellas. Como el script ejecuta los programas,
 la carpeta `bin` de gfortran debe estar en el PATH (ver la nota sobre las
-DLL). En Windows, ejecútelo desde Git Bash o MSYS2.
+DLL). En Windows, ejecútelo desde Git Bash o MSYS2. Las pruebas suponen la
+aritmética de doble precisión que gfortran usa por defecto en x86-64; con
+`-mfpmath=387` o `-ffast-math` algunos casos de desbordamiento y de `NaN`
+cambian de resultado.
 
 El script hace cuatro pasos:
 
 1. Compila en `build/pruebas/` los módulos de `src/fortran/`, salvo
    `main.f90`, y los módulos de apoyo de las pruebas. Cualquier mensaje del
    compilador, aunque sea una advertencia, cuenta como problema.
-2. Compila y ejecuta cada `pruebas/fortran/prueba_*.f90`.
-3. Compila el programa con `compilar.sh` y ejecuta `prueba_programa.sh`
-   sobre `build/fortran/paracaidista`.
+2. Compila y ejecuta cada `pruebas/fortran/prueba_*.f90`. Si existe
+   `timeout` de GNU coreutils, cada programa tiene un tiempo límite de
+   300 s; todos terminan en pocos segundos.
+3. Compila el programa con `compilar.sh`, que sobrescribe
+   `build/fortran/`, y ejecuta `prueba_programa.sh` sobre
+   `build/fortran/paracaidista`. Antes borra el ejecutable anterior: si la
+   compilación falla, `prueba_programa` no se ejecuta y cuenta como una
+   falla.
 4. Muestra un resumen y termina con código 0 solo si todo pasa.
 
 Qué cubre cada programa:
 
+- `prueba_constantes.f90`: la gravedad, la velocidad objetivo, el factor
+  de km/h, el tiempo de referencia y la configuración por defecto, frente
+  a los datos del enunciado y del diseño escritos en la prueba.
 - `prueba_modelo.f90`: `calcular_derivadas` con resultados exactos y
-  `paso_rk4` integrado hasta 10 s con beta = 0, 1, 10, 100 y 600 kg/s,
-  frente a la solución analítica; también comprueba que el método sea de
-  orden 4.
-- `prueba_simulacion.f90`: `simular_caida` con esas betas y con un impacto
-  dentro del primer paso (distancia final igual a la altura, y tiempo y
-  velocidad frente a la analítica); `refinar_impacto` desde un estado
-  exacto anterior al suelo; límite de pasos, paso inválido y fallos del
-  refinamiento.
+  `paso_rk4` integrado durante unos 10 s con beta = 0, 1, 10, 100, 600 y
+  2000 kg/s, frente a la solución analítica; también comprueba que el
+  método sea de orden 4.
+- `prueba_simulacion.f90`: `simular_caida` con esas betas, con un impacto
+  dentro del primer paso y con 1.5 cm y beta = 2000 kg/s, donde el paso
+  queda limitado por 0.2 m / beta (distancia final igual a la altura, y
+  tiempo y velocidad frente a la analítica); `refinar_impacto` desde un
+  estado exacto anterior al suelo; límite de pasos, paso inválido,
+  resultados no finitos y fallos del refinamiento; el aviso de no
+  convergencia del tiempo de impacto analítico.
 - `prueba_busqueda.f90`: `buscar_beta` en el caso de estudio y con masa del
   equipo 0, con la velocidad a menos de 1e-6 m/s del objetivo; objetivo
-  inalcanzable con 0.1 m, alcanzado sin resistencia y en el borde de la
-  viabilidad; demás motivos de fallo.
+  inalcanzable con 0.1 m, alcanzado sin resistencia y a 1.1 y 0.9
+  tolerancias del borde de la viabilidad; todos los demás motivos de
+  fallo.
 - `prueba_validacion.f90`: `validar_datos` con masas y alturas no válidas,
   `Inf`, `NaN` y una suma que desborda; `convertir_texto_a_real` con textos
   aceptados y rechazados.
 - `prueba_programa.sh`: el ejecutable con la entrada por una tubería;
-  comprueba los resultados, los mensajes de la salida de errores y el
-  código de salida.
+  compara beta y la velocidad en km/h como números con los valores que
+  dan los datos del problema, y comprueba los mensajes de la salida de
+  errores y el código de salida.
 
 Los módulos de apoyo son `aserciones.f90`, con las verificaciones, y
 `solucion_analitica.f90`, con la solución exacta del modelo (§9 de
@@ -356,9 +371,9 @@ Cada verificación escribe una línea:
 
 El resumen final cuenta las verificaciones aprobadas y fallidas de cada
 programa. Si un programa termina con error sin escribir ninguna línea
-`FALLA`, por ejemplo por una comprobación de `-fcheck=all`, se muestra su
-código de salida y cuenta como una falla. `Problemas de compilacion` cuenta
-los errores y las advertencias del compilador.
+`FALLA`, por ejemplo por una comprobación de `-fcheck=all` o por agotar el
+tiempo límite, se muestra el motivo y cuenta como una falla. `Problemas de
+compilacion` cuenta los errores y las advertencias del compilador.
 
 Ejemplo real, con partes omitidas (`...`):
 
@@ -377,18 +392,36 @@ OK  buscar_beta, caso de estudio: beta = m g / objetivo           |dif| = 1.547E
 OK  buscar_beta, caso de estudio: t frente a la analitica         |dif| = 4.845E-009  tol = 8.649E-009
 OK  buscar_beta, caso de estudio: v frente a la analitica         |dif| = 2.220E-015  tol = 5.255E-015
 ...
+== prueba_programa ==
+OK  programa, caso de estudio: codigo de salida 0
+OK  programa, caso de estudio: salida de errores vacia
+OK  programa, caso de estudio: beta = m g / objetivo              |dif| = 1.550E-04  tol = 2.587E-04
+OK  programa, caso de estudio: velocidad = 8 km/h                 |dif| = 2.000E-06  tol = 4.100E-06
+...
 == Resumen ==
-  prueba_busqueda        41 aprobadas,    0 fallidas
-  prueba_modelo          31 aprobadas,    0 fallidas
-  prueba_simulacion      54 aprobadas,    0 fallidas
+  prueba_busqueda        50 aprobadas,    0 fallidas
+  prueba_constantes      14 aprobadas,    0 fallidas
+  prueba_modelo          35 aprobadas,    0 fallidas
+  prueba_simulacion      71 aprobadas,    0 fallidas
   prueba_validacion      64 aprobadas,    0 fallidas
   prueba_programa        32 aprobadas,    0 fallidas
-  Total                 222 aprobadas,    0 fallidas
+  Total                 266 aprobadas,    0 fallidas
   Problemas de compilacion: 0
 Resultado: todas las pruebas pasaron.
 ```
 
+En `prueba_programa`, beta y la velocidad se leen de la salida con seis
+decimales, por eso su diferencia es la del valor impreso.
+
 ## Versionamiento
+
+### v0.7.13 — Actualización de las instrucciones de las pruebas
+
+- La subsección "Pruebas" incluye `prueba_constantes`, los casos nuevos
+  de cada programa y la comparación numérica de `prueba_programa.sh`.
+- Indica el tiempo límite, que el paso 3 sobrescribe `build/fortran/` y
+  la aritmética que suponen las pruebas.
+- Ejemplo y totales tomados de la salida real actual.
 
 ### v0.7.12 — Aviso de no convergencia del oráculo
 
