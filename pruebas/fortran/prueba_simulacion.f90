@@ -254,6 +254,8 @@ contains
    ! Propósito:
    !   Con max_refinamientos = 5 el intervalo queda en h / 32 = 6.25e-4 s,
    !   mayor que la tolerancia: no hay éxito y el motivo es el inicial.
+   !   Se hacen exactamente 5 evaluaciones, una por iteración y ninguna
+   !   final; 6 indicarían una iteración de más.
    !
    ! Entradas y salidas:
    !   configuracion : parámetros por defecto (se usa una copia modificada).
@@ -276,6 +278,8 @@ contains
                                .not. impacto%exito, fallos)
       call verificar_texto('refinar_impacto, 5 refinamientos: motivo', impacto%motivo, &
                            'Refinamiento incompleto', fallos)
+      call verificar_entero('refinar_impacto, 5 refinamientos: evaluaciones', &
+                            impacto%evaluaciones_rk4, 5, fallos)
 
    end subroutine probar_refinamiento_incompleto
 

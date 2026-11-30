@@ -390,6 +390,16 @@ Resultado: todas las pruebas pasaron.
 
 ## Versionamiento
 
+### v0.7.9 — Pruebas de los motivos restantes de búsqueda y refinamiento
+
+- `buscar_beta`: "Limite superior invalido" con masa 1e308, "Revisar
+  precision de la simulacion" con una tolerancia de tiempo de 1e-2 s y
+  fallo de la simulación dentro de la comprobación de viabilidad.
+- El borde de viabilidad se prueba a 1.1 y a 0.9 tolerancias del
+  objetivo, para detectar umbrales cercanos a objetivo − tolerancia.
+- `refinar_impacto` con 5 refinamientos comprueba también que se hagan
+  exactamente 5 evaluaciones.
+
 ### v0.7.8 — Pruebas del paso limitado y de resultados no finitos
 
 - `prueba_modelo` integra también con beta = 2000 kg/s, cuyo paso queda

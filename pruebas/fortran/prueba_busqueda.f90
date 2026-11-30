@@ -13,8 +13,10 @@
 !     - objetivo inalcanzable (altura 0.1 m), objetivo alcanzado sin
 !       resistencia (altura v² / (2 g)) y alturas a ambos lados del umbral
 !       de viabilidad;
-!     - los demás motivos de fallo: viabilidad no finita, solución no
-!       encerrada, límite de iteraciones y fallo de una simulación.
+!     - los demás motivos de fallo: viabilidad no finita, límite superior
+!       inválido, solución no encerrada, límite de iteraciones, precisión
+!       insuficiente de la caída libre y fallo de una simulación, tanto al
+!       encerrar la solución como al comprobar la viabilidad.
 !
 ! Relación con el diseño (docs/disenno-algoritmo.md):
 !   - §10.2: criterio |v_impacto - objetivo| <= 1e-6 m/s.
@@ -67,6 +69,9 @@ program prueba_busqueda
    call probar_sin_resistencia(configuracion, fallos)
    call probar_borde_viabilidad(configuracion, fallos)
    call probar_viabilidad_no_finita(configuracion, fallos)
+   call probar_revisar_precision(configuracion, fallos)
+   call probar_viabilidad_sin_pasos(configuracion, fallos)
+   call probar_limite_superior_invalido(configuracion, fallos)
    call probar_sin_encierro(configuracion, fallos)
    call probar_limite_iteraciones(configuracion, fallos)
    call probar_fallo_simulacion(configuracion, fallos)
@@ -190,17 +195,20 @@ contains
    ! probar_borde_viabilidad (§10.3)
    !
    ! Propósito:
-   !   Comprobar el umbral de §10.3 a ambos lados, con alturas tales que
-   !   raíz(2 g H) queda a 2 tolerancias y a media tolerancia por debajo
-   !   del objetivo:
-   !     - objetivo - 2 tol: menor que objetivo - tol, así que es
+   !   Comprobar el umbral de §10.3 a ambos lados y cerca de él, con alturas
+   !   tales que raíz(2 g H) queda a 1.1 y a 0.9 tolerancias por debajo del
+   !   objetivo:
+   !     - objetivo - 1.1 tol: menor que objetivo - tol, así que es
    !       inalcanzable;
-   !     - objetivo - tol / 2: dentro de la tolerancia, así que se alcanza
+   !     - objetivo - 0.9 tol: dentro de la tolerancia, así que se alcanza
    !       sin resistencia. La caída libre simulada difiere de raíz(2 g H)
-   !       en g * 5e-9 ≈ 5e-8 m/s como mucho, y su velocidad sigue a menos
-   !       de una tolerancia del objetivo.
-   !   Sin este caso, un umbral distinto de objetivo - tol pasaría las demás
-   !   pruebas, que usan alturas lejos del borde o justo en él.
+   !       en g * 5e-9 ≈ 5e-8 m/s como mucho (localización del impacto), y
+   !       su velocidad queda a menos de 0.9 tol + 5e-8 ≈ 9.5e-7 m/s del
+   !       objetivo, dentro de la tolerancia.
+   !   Así, un umbral que se aparte de objetivo - tol en más de un 10 % (por
+   !   ejemplo, objetivo - 1.5 tol) falla alguno de los dos casos. El
+   !   redondeo de raíz(2 g H) es de unos 1e-15 m/s, mucho menor que la
+   !   separación de 1e-7 m/s con el umbral.
    !
    ! Entradas y salidas:
    !   configuracion : parámetros por defecto.
@@ -215,22 +223,22 @@ contains
 
       tolerancia = configuracion%tolerancia_velocidad
 
-      velocidad_libre = velocidad_objetivo - 2.0_rk * tolerancia
+      velocidad_libre = velocidad_objetivo - 1.1_rk * tolerancia
       resultado = buscar_beta(masa_caso, velocidad_libre**2 / (2.0_rk * gravedad), &
                               velocidad_objetivo, configuracion)
-      call verificar_verdadero('buscar_beta, raiz(2 g H) = objetivo - 2 tol: sin exito', &
+      call verificar_verdadero('buscar_beta, raiz(2 g H) = objetivo - 1.1 tol: sin exito', &
                                .not. resultado%exito, fallos)
-      call verificar_texto('buscar_beta, raiz(2 g H) = objetivo - 2 tol: motivo', resultado%motivo, &
+      call verificar_texto('buscar_beta, raiz(2 g H) = objetivo - 1.1 tol: motivo', resultado%motivo, &
                            'Velocidad objetivo inalcanzable', fallos)
 
-      velocidad_libre = velocidad_objetivo - tolerancia / 2.0_rk
+      velocidad_libre = velocidad_objetivo - 0.9_rk * tolerancia
       resultado = buscar_beta(masa_caso, velocidad_libre**2 / (2.0_rk * gravedad), &
                               velocidad_objetivo, configuracion)
-      call verificar_verdadero('buscar_beta, raiz(2 g H) = objetivo - tol/2: exito', &
+      call verificar_verdadero('buscar_beta, raiz(2 g H) = objetivo - 0.9 tol: exito', &
                                resultado%exito, fallos)
-      call verificar_texto('buscar_beta, raiz(2 g H) = objetivo - tol/2: motivo', resultado%motivo, &
+      call verificar_texto('buscar_beta, raiz(2 g H) = objetivo - 0.9 tol: motivo', resultado%motivo, &
                            'Objetivo alcanzado sin resistencia', fallos)
-      call verificar_cercano('buscar_beta, raiz(2 g H) = objetivo - tol/2: v = objetivo', &
+      call verificar_cercano('buscar_beta, raiz(2 g H) = objetivo - 0.9 tol: v = objetivo', &
                              resultado%caida%v, velocidad_objetivo, tolerancia, fallos)
 
    end subroutine probar_borde_viabilidad
@@ -260,6 +268,109 @@ contains
       call verificar_entero('buscar_beta, altura huge: simulaciones', resultado%simulaciones, 0, fallos)
 
    end subroutine probar_viabilidad_no_finita
+
+   ! --------------------------------------------------------------------------
+   ! probar_revisar_precision (§10.3, §10.6)
+   !
+   ! Propósito:
+   !   Con H = objetivo² / (2 g) la búsqueda simula la caída libre, pero con
+   !   tolerancia_tiempo = 1e-2 s el refinamiento termina tras una sola
+   !   bisección (de 0.02 a 0.01 s) y el instante del impacto puede quedar
+   !   corrido hasta 5e-3 s: la velocidad difiere del objetivo en hasta
+   !   g * 5e-3 ≈ 0.05 m/s, más que la tolerancia. La simulación tiene éxito,
+   !   pero la búsqueda informa que hay que revisar su precisión.
+   !
+   ! Entradas y salidas:
+   !   configuracion : parámetros por defecto (se usa una copia modificada).
+   !   fallos        : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_revisar_precision(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      type(configuracion_numerica) :: impacto_grueso
+      type(resultado_busqueda) :: resultado
+
+      impacto_grueso = configuracion
+      impacto_grueso%tolerancia_tiempo = 1.0e-2_rk
+      resultado = buscar_beta(masa_caso, velocidad_objetivo**2 / (2.0_rk * gravedad), &
+                              velocidad_objetivo, impacto_grueso)
+
+      call verificar_verdadero('buscar_beta, tolerancia_tiempo = 1e-2: sin exito', &
+                               .not. resultado%exito, fallos)
+      call verificar_texto('buscar_beta, tolerancia_tiempo = 1e-2: motivo', resultado%motivo, &
+                           'Revisar precision de la simulacion', fallos)
+      call verificar_entero('buscar_beta, tolerancia_tiempo = 1e-2: simulaciones', &
+                            resultado%simulaciones, 1, fallos)
+
+   end subroutine probar_revisar_precision
+
+   ! --------------------------------------------------------------------------
+   ! probar_viabilidad_sin_pasos (§10.3, §10.6)
+   !
+   ! Propósito:
+   !   Con H = objetivo² / (2 g) y max_pasos = 0, la única simulación, la de
+   !   la comprobación de viabilidad con beta = 0, no avanza ningún paso: la
+   !   búsqueda termina con el motivo de esa simulación. A diferencia de
+   !   probar_fallo_simulacion, el fallo ocurre en la rama de viabilidad y
+   !   no al encerrar la solución.
+   !
+   ! Entradas y salidas:
+   !   configuracion : parámetros por defecto (se usa una copia modificada).
+   !   fallos        : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_viabilidad_sin_pasos(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      type(configuracion_numerica) :: sin_pasos
+      type(resultado_busqueda) :: resultado
+
+      sin_pasos = configuracion
+      sin_pasos%max_pasos = 0_int64
+      resultado = buscar_beta(masa_caso, velocidad_objetivo**2 / (2.0_rk * gravedad), &
+                              velocidad_objetivo, sin_pasos)
+
+      call verificar_verdadero('buscar_beta, H = v^2/(2 g), max_pasos = 0: sin exito', &
+                               .not. resultado%exito, fallos)
+      call verificar_texto('buscar_beta, H = v^2/(2 g), max_pasos = 0: motivo', resultado%motivo, &
+                           'Limite de pasos alcanzado', fallos)
+      call verificar_entero('buscar_beta, H = v^2/(2 g), max_pasos = 0: simulaciones', &
+                            resultado%simulaciones, 1, fallos)
+
+   end subroutine probar_viabilidad_sin_pasos
+
+   ! --------------------------------------------------------------------------
+   ! probar_limite_superior_invalido (§10.4, §10.6)
+   !
+   ! Propósito:
+   !   Con masa = 1e308 kg, el primer límite superior m / (1 s) = 1e308 kg/s
+   !   es finito y su simulación (beta / m = 1, velocidad límite
+   !   g ≈ 9.81 m/s) da una velocidad excesiva. Al duplicarlo, 2e308
+   !   desborda a infinito y la búsqueda termina sin una segunda
+   !   simulación.
+   !
+   ! Entradas y salidas:
+   !   configuracion : parámetros por defecto.
+   !   fallos        : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_limite_superior_invalido(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      ! Masa cuyo doble desborda, en kg.
+      real(rk), parameter :: masa_enorme = 1.0e308_rk
+
+      type(resultado_busqueda) :: resultado
+
+      resultado = buscar_beta(masa_enorme, altura, velocidad_objetivo, configuracion)
+
+      call verificar_verdadero('buscar_beta, masa 1e308: sin exito', .not. resultado%exito, fallos)
+      call verificar_texto('buscar_beta, masa 1e308: motivo', resultado%motivo, &
+                           'Limite superior invalido', fallos)
+      call verificar_entero('buscar_beta, masa 1e308: simulaciones', resultado%simulaciones, 1, fallos)
+
+   end subroutine probar_limite_superior_invalido
 
    ! --------------------------------------------------------------------------
    ! probar_sin_encierro (§10.4)
