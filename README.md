@@ -38,6 +38,15 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.8 — Lectura de datos en Fortran
+
+- Archivo `src/fortran/entrada_salida.f90` con la subrutina pura
+  `convertir_texto_a_real` y la subrutina `leer_datos`.
+- Cada dato se captura como una línea de texto y solo se acepta si la
+  entrada completa es un número; se rechazan los separadores y
+  caracteres especiales de la lectura dirigida por lista.
+- Sin reintentos: una lectura fallida se informa al programa principal.
+
 ### v0.6.7 — Validación de datos en Fortran
 
 - Archivo `src/fortran/validacion.f90` con la subrutina pura
