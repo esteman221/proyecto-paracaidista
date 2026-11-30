@@ -38,6 +38,15 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.10 — Programa principal en Fortran
+
+- Archivo `src/fortran/main.f90` con el programa `paracaidista`.
+- Coordina la lectura, la validación, la búsqueda de beta y la
+  presentación de resultados con selecciones anidadas, sin reintentos
+  y con una sola salida al final.
+- Informa la causa del error de lectura, de los datos inválidos o del
+  fallo de la búsqueda.
+
 ### v0.6.9 — Salida de resultados en Fortran
 
 - Subrutinas `mostrar_resultados` y `mostrar_error` en
