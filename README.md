@@ -38,6 +38,12 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.2 — Función calcular_derivadas en Fortran
+
+- Archivo `src/fortran/modelo.f90` con la subrutina pura
+  `calcular_derivadas`.
+- Evalúa dx/dt = v y dv/dt = g - (beta / m) v sin modificar el estado.
+
 ### v0.6.1 — Tipos de configuración y resultados en Fortran
 
 - Archivo `src/fortran/tipos.f90` con la configuración numérica y los
