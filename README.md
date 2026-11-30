@@ -128,7 +128,8 @@ falta un `.mod`. El script sigue este orden:
 
 ### Compilación manual
 
-Sin el script, desde la raíz del repositorio y en Bash:
+Sin el script, desde la raíz del repositorio y en Bash, con los
+archivos en el orden de la lista anterior:
 
 ```bash
 mkdir -p build/fortran
@@ -240,8 +241,8 @@ redirigir solo la salida estándar (`> resultados.txt`) el error sigue
 apareciendo en la terminal.
 
 - `Lectura incorrecta; se requieren valores numericos`: algún dato no
-  cumple las reglas anteriores, la línea está vacía o faltan líneas en
-  la entrada.
+  es un número o no cumple las reglas anteriores, la línea está vacía
+  o faltan líneas en la entrada.
 - `Los valores deben ser finitos`: `Inf`, `Infinity`, `NaN` o un número
   que desborda, como `1e999`.
 - `Persona y altura deben ser positivas; equipo no negativo`: la masa
@@ -275,10 +276,12 @@ gfortran, como `libgfortran-5.dll`, que están en su carpeta `bin`:
 - WinLibs con winget: `%LOCALAPPDATA%\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin`
 - MSYS2, en una instalación por defecto: `C:\msys64\ucrt64\bin`
 
-Si esa carpeta no está en el PATH, el programa no llega a pedir los
+Si esa carpeta no está en el PATH, por ejemplo fuera de la terminal
+"MSYS2 UCRT64" o en otra computadora, el programa no llega a pedir los
 datos: Git Bash muestra `error while loading shared libraries` (a
 veces con el nombre de otra DLL) y PowerShell termina con el código
--1073741515. La alternativa es enlazar de forma estática:
+-1073741515 (DLL no encontrada). La alternativa es enlazar de forma
+estática:
 
 ```bash
 FFLAGS="-std=f2008 -Wall -Wextra -pedantic -fcheck=all -static" bash src/fortran/compilar.sh
@@ -287,6 +290,13 @@ FFLAGS="-std=f2008 -Wall -Wextra -pedantic -fcheck=all -static" bash src/fortran
 El ejecutable queda más grande, pero no depende de esas DLL.
 
 ## Versionamiento
+
+### v0.6.23 — Precisiones en las instrucciones de uso en Fortran
+
+- La nota de las DLL indica cuándo falla el programa y qué significa
+  el código de PowerShell.
+- La compilación manual recuerda el orden de los archivos y el error de
+  lectura incluye los datos que no son números.
 
 ### v0.6.22 — Revisión de las instrucciones de uso en Fortran
 
