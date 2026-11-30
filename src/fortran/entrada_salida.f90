@@ -4,26 +4,36 @@
 !
 ! Propósito:
 !   Reunir toda la comunicación con la consola: solicitar y leer los datos
-!   del usuario y convertir el texto leído en números reales.
+!   del usuario, convertir el texto leído en números reales y presentar los
+!   resultados o la causa de un error.
 !
 ! Relación con el diseño (docs/disenno-algoritmo.md):
 !   - §2 "Entradas del usuario": masa de la persona, masa del equipo y
 !     altura, que deben ser numéricas.
+!   - §3 "Resultados" y §5: mostrar_resultados recibe beta y el resultado
+!     de la caída.
 !   - §5: leer_datos devuelve las masas, la altura y el indicador de
 !     lectura válida.
 !   - Diagrama docs/diagramas/07-entrada-datos.svg, parte leer_datos.
+!   - Diagrama docs/diagramas/08-mostrar-resultados.svg.
+!   - Diagrama docs/diagramas/01-main.svg: los bloques "Mostrar error de
+!     lectura", "Mostrar causa de datos inválidos" y "Mostrar motivo del
+!     fallo de búsqueda" se implementan con mostrar_error.
 !   - §11: el núcleo numérico (modelo, simulacion, busqueda) y la
 !     validación no dependen de este módulo; solo el programa principal lo
 !     usa. Así las funciones matemáticas no leen ni imprimen datos.
 ! =============================================================================
 module entrada_salida
-   use, intrinsic :: iso_fortran_env, only: input_unit, output_unit
-   use constantes, only: rk
+   use, intrinsic :: iso_fortran_env, only: input_unit, output_unit, error_unit
+   use constantes, only: rk, factor_kmh
+   use tipos, only: resultado_caida
    implicit none
    private
 
    public :: convertir_texto_a_real
    public :: leer_datos
+   public :: mostrar_resultados
+   public :: mostrar_error
 
    ! Largo del texto donde se captura cada entrada. Sobra para cualquier
    ! número razonable; una línea que lo llena por completo se rechaza
@@ -269,5 +279,108 @@ contains
       ! convertidos no se utilizan.
 
    end subroutine leer_datos
+
+   ! --------------------------------------------------------------------------
+   ! mostrar_valor (auxiliar privada de mostrar_resultados)
+   !
+   ! Propósito:
+   !   Escribir una línea "etiqueta  valor  unidad" con los valores alineados
+   !   en una columna y seis decimales.
+   !
+   ! Entradas:
+   !   etiqueta : descripción del dato (ASCII, de hasta 32 caracteres).
+   !   valor    : número que se muestra, en la unidad indicada.
+   !   unidad   : unidad del valor (por ejemplo "kg/s").
+   !
+   ! Notas:
+   !   El formato fijo F18.6 muestra hasta 10 cifras enteras con signo. Un
+   !   valor mayor (beta crece con la masa y una masa absurda pero finita lo
+   !   lleva ahí) se escribiría como asteriscos; para que nunca se pierda el
+   !   dato se cambia a notación científica (ES18.6) fuera de ese rango o si
+   !   el valor no es finito.
+   ! --------------------------------------------------------------------------
+   subroutine mostrar_valor(etiqueta, valor, unidad)
+      character(len=*), intent(in) :: etiqueta
+      real(rk), intent(in) :: valor
+      character(len=*), intent(in) :: unidad
+
+      ! Límite del formato fijo, en las unidades del valor.
+      real(rk), parameter :: limite_formato_fijo = 1.0e10_rk
+
+      if (abs(valor) < limite_formato_fijo) then
+         write(output_unit, '(A, T35, F18.6, 1X, A)') etiqueta, valor, unidad
+      else
+         write(output_unit, '(A, T35, ES18.6, 1X, A)') etiqueta, valor, unidad
+      end if
+
+   end subroutine mostrar_valor
+
+   ! --------------------------------------------------------------------------
+   ! mostrar_resultados (§3 y §5, diagrama 08)
+   !
+   ! Propósito:
+   !   Presentar en la consola la solución encontrada: beta, el tiempo hasta
+   !   el impacto, la distancia descendida y la velocidad de impacto en m/s
+   !   y en km/h, en el orden del diagrama 08.
+   !
+   ! Entradas:
+   !   beta      : constante de resistencia encontrada, en kg/s.
+   !   resultado : resultado de la simulación final (tipo resultado_caida):
+   !               t en s, x en m y v en m/s.
+   !
+   ! Salidas:
+   !   Solo texto en la salida estándar.
+   !
+   ! Precondiciones (diagrama 08):
+   !   La búsqueda y la simulación final fueron exitosas; con un resultado
+   !   sin éxito los valores no representan un impacto válido (§9.6).
+   ! --------------------------------------------------------------------------
+   subroutine mostrar_resultados(beta, resultado)
+      real(rk), intent(in) :: beta
+      type(resultado_caida), intent(in) :: resultado
+
+      real(rk) :: velocidad_kmh
+
+      velocidad_kmh = resultado%v * factor_kmh
+
+      ! La línea en blanco separa los resultados de las indicaciones de
+      ! lectura (al redirigir la entrada, la última indicación no termina
+      ! en salto de línea porque la respuesta no se muestra).
+      write(output_unit, '(A)') ''
+      write(output_unit, '(A)') 'Resultados'
+      call mostrar_valor('Coeficiente de resistencia beta:', beta, 'kg/s')
+      call mostrar_valor('Tiempo hasta el impacto:', resultado%t, 's')
+      call mostrar_valor('Distancia descendida:', resultado%x, 'm')
+      call mostrar_valor('Velocidad de impacto:', resultado%v, 'm/s')
+      call mostrar_valor('Velocidad de impacto:', velocidad_kmh, 'km/h')
+
+   end subroutine mostrar_resultados
+
+   ! --------------------------------------------------------------------------
+   ! mostrar_error (diagrama 01: bloques "Mostrar ...")
+   !
+   ! Propósito:
+   !   Informar la causa por la que no se obtuvo un resultado: un error de
+   !   lectura, datos inválidos o el fallo de la búsqueda (§3: se informa la
+   !   causa en lugar de mostrar un resultado exitoso). Se escribe en la
+   !   salida de errores para que no se mezcle con los resultados si la
+   !   salida estándar se redirige.
+   !
+   ! Entradas:
+   !   mensaje : causa del error, en ASCII y sin espacios finales (quien
+   !             llama aplica trim a los motivos de largo fijo).
+   !
+   ! Salidas:
+   !   Solo texto en la salida de errores, con la forma "Error: <mensaje>".
+   ! --------------------------------------------------------------------------
+   subroutine mostrar_error(mensaje)
+      character(len=*), intent(in) :: mensaje
+
+      ! Lo pendiente de la salida estándar (las indicaciones) se vacía
+      ! primero para que, en la misma consola, el error aparezca después.
+      flush(output_unit)
+      write(error_unit, '(A, A)') 'Error: ', mensaje
+
+   end subroutine mostrar_error
 
 end module entrada_salida

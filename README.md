@@ -38,6 +38,14 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.9 — Salida de resultados en Fortran
+
+- Subrutinas `mostrar_resultados` y `mostrar_error` en
+  `src/fortran/entrada_salida.f90`.
+- Se muestran beta, el tiempo hasta el impacto, la distancia descendida
+  y la velocidad de impacto en m/s y km/h, con seis decimales.
+- Los errores se escriben en la salida de errores con su causa.
+
 ### v0.6.8 — Lectura de datos en Fortran
 
 - Archivo `src/fortran/entrada_salida.f90` con la subrutina pura
