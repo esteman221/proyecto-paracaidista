@@ -390,6 +390,14 @@ Resultado: todas las pruebas pasaron.
 
 ## Versionamiento
 
+### v0.7.12 — Aviso de no convergencia del oráculo
+
+- `tiempo_impacto_analitico` devuelve NaN si Newton no converge en 100
+  iteraciones, para que las pruebas que lo usan fallen en lugar de
+  comparar con un tiempo incorrecto.
+- `prueba_simulacion` comprueba ese aviso con beta = 1e-25 kg/s, un caso
+  en el que Newton no llega a converger.
+
 ### v0.7.11 — Robustez del ejecutor de pruebas
 
 - `ejecutar_pruebas.sh` borra el ejecutable antes de compilar el programa

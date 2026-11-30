@@ -29,6 +29,7 @@
 ! =============================================================================
 module solucion_analitica
    use, intrinsic :: iso_fortran_env, only: int64
+   use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
    use constantes, only: rk, gravedad
    use tipos, only: configuracion_numerica
    implicit none
@@ -55,7 +56,11 @@ module solucion_analitica
    ! de redondeo de x(t) - H; tras esa corrección el error es cuadrático y
    ! queda en el nivel del redondeo.
    real(rk), parameter :: tolerancia_relativa_newton = 1.0e-13_rk
-   ! Límite de seguridad de Newton; en las pruebas converge en menos de 15.
+   ! Límite de Newton. En los casos de las pruebas (beta = 0 o beta >= 1)
+   ! converge en 8 iteraciones o menos. Con beta muy pequeño la cota
+   ! inicial m / beta queda muy lejos de la raíz, cada iteración apenas la
+   ! reduce a la mitad y no alcanza: con m = 1e4 kg, beta = 1e-25 kg/s y
+   ! H = 1e-6 m necesitaría más de 100.
    integer, parameter :: max_iteraciones_newton = 100
 
 contains
@@ -202,7 +207,11 @@ contains
    !   altura : altura del salto, en m (> 0).
    !
    ! Salida:
-   !   t : tiempo de llegada al suelo, en s.
+   !   t : tiempo de llegada al suelo, en s, o NaN si Newton no converge en
+   !       max_iteraciones_newton iteraciones. Una función pura no puede
+   !       tener argumentos de salida, así que NaN hace de indicador: toda
+   !       comparación con él es falsa y la prueba que lo use falla, en lugar
+   !       de aceptar un tiempo de referencia incorrecto en silencio.
    ! --------------------------------------------------------------------------
    pure function tiempo_impacto_analitico(masa, beta, altura) result(t)
       real(rk), intent(in) :: masa
@@ -227,6 +236,10 @@ contains
             convergido = abs(correccion) <= tolerancia_relativa_newton * t
             iteraciones = iteraciones + 1
          end do
+
+         if (.not. convergido) then
+            t = ieee_value(t, ieee_quiet_nan)
+         end if
 
       else
 

@@ -42,6 +42,7 @@
 ! =============================================================================
 program prueba_simulacion
    use, intrinsic :: iso_fortran_env, only: int64
+   use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
    use constantes, only: rk
    use tipos, only: configuracion_numerica, resultado_caida, resultado_impacto
    use modelo, only: paso_rk4
@@ -99,6 +100,7 @@ program prueba_simulacion
    call probar_limite_pasos(configuracion, fallos)
    call probar_paso_invalido(configuracion, fallos)
    call probar_resultado_no_finito(configuracion, fallos)
+   call probar_oraculo_sin_convergencia(fallos)
 
    ! Única salida del programa: código distinto de 0 si algo falló.
    if (fallos > 0) error stop 1
@@ -447,5 +449,29 @@ contains
                             impacto%evaluaciones_rk4, 1, fallos)
 
    end subroutine probar_resultado_no_finito
+
+   ! --------------------------------------------------------------------------
+   ! probar_oraculo_sin_convergencia
+   !
+   ! Propósito:
+   !   Comprobar el indicador de tiempo_impacto_analitico: si Newton no
+   !   converge, devuelve NaN en lugar de un tiempo incorrecto. Con
+   !   m = 1e4 kg, beta = 1e-25 kg/s y H = 1e-6 m, Newton parte de
+   !   m / beta = 1e29 s y tras 100 iteraciones sigue en unos 0.06 s, lejos
+   !   del tiempo de caída libre de 4.5e-4 s. Que el oráculo converja en
+   !   los demás casos lo comprueba "oraculo x(T) = H" en
+   !   probar_simular_caida, que falla si el tiempo es NaN.
+   !
+   ! Entradas y salidas:
+   !   fallos : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_oraculo_sin_convergencia(fallos)
+      integer, intent(inout) :: fallos
+
+      call verificar_verdadero('oraculo, beta = 1e-25: sin convergencia devuelve NaN', &
+                               ieee_is_nan(tiempo_impacto_analitico(1.0e4_rk, 1.0e-25_rk, 1.0e-6_rk)), &
+                               fallos)
+
+   end subroutine probar_oraculo_sin_convergencia
 
 end program prueba_simulacion
