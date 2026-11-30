@@ -289,7 +289,114 @@ FFLAGS="-std=f2008 -Wall -Wextra -pedantic -fcheck=all -static" bash src/fortran
 
 El ejecutable queda más grande, pero no depende de esas DLL.
 
+### Pruebas
+
+Las pruebas de la implementación en Fortran están en `pruebas/fortran/` y
+se ejecutan con un solo comando, desde la raíz del repositorio o desde
+cualquier carpeta indicando la ruta del script:
+
+```bash
+bash pruebas/fortran/ejecutar_pruebas.sh
+```
+
+El compilador se elige con `FC`, como en `compilar.sh` (por defecto,
+`gfortran`). Las banderas son siempre las de `compilar.sh` por defecto,
+`-std=f2008 -Wall -Wextra -pedantic -fcheck=all`, porque las pruebas deben
+compilar sin advertencias con ellas. Como el script ejecuta los programas,
+la carpeta `bin` de gfortran debe estar en el PATH (ver la nota sobre las
+DLL). En Windows, ejecútelo desde Git Bash o MSYS2.
+
+El script hace cuatro pasos:
+
+1. Compila en `build/pruebas/` los módulos de `src/fortran/`, salvo
+   `main.f90`, y los módulos de apoyo de las pruebas. Cualquier mensaje del
+   compilador, aunque sea una advertencia, cuenta como problema.
+2. Compila y ejecuta cada `pruebas/fortran/prueba_*.f90`.
+3. Compila el programa con `compilar.sh` y ejecuta `prueba_programa.sh`
+   sobre `build/fortran/paracaidista`.
+4. Muestra un resumen y termina con código 0 solo si todo pasa.
+
+Qué cubre cada programa:
+
+- `prueba_modelo.f90`: `calcular_derivadas` con resultados exactos y
+  `paso_rk4` integrado hasta 10 s con beta = 0, 1, 10, 100 y 600 kg/s,
+  frente a la solución analítica; también comprueba que el método sea de
+  orden 4.
+- `prueba_simulacion.f90`: `simular_caida` con esas betas y con un impacto
+  dentro del primer paso (distancia final igual a la altura, y tiempo y
+  velocidad frente a la analítica); `refinar_impacto` desde un estado
+  exacto anterior al suelo; límite de pasos, paso inválido y fallos del
+  refinamiento.
+- `prueba_busqueda.f90`: `buscar_beta` en el caso de estudio y con masa del
+  equipo 0, con la velocidad a menos de 1e-6 m/s del objetivo; objetivo
+  inalcanzable con 0.1 m, alcanzado sin resistencia y en el borde de la
+  viabilidad; demás motivos de fallo.
+- `prueba_validacion.f90`: `validar_datos` con masas y alturas no válidas,
+  `Inf`, `NaN` y una suma que desborda; `convertir_texto_a_real` con textos
+  aceptados y rechazados.
+- `prueba_programa.sh`: el ejecutable con la entrada por una tubería;
+  comprueba los resultados, los mensajes de la salida de errores y el
+  código de salida.
+
+Los módulos de apoyo son `aserciones.f90`, con las verificaciones, y
+`solucion_analitica.f90`, con la solución exacta del modelo (§9 de
+`docs/modelo-matematico.md`) y las cotas de error. Las tolerancias se
+calculan en cada caso a partir del error de RK4, que es O(h⁴), de la
+tolerancia de tiempo del impacto (1e-8 s) y de la de velocidad
+(1e-6 m/s); cada archivo explica las suyas.
+
+Cada verificación escribe una línea:
+
+- `OK  <nombre>`: se cumple. En las comparaciones numéricas siguen la
+  diferencia obtenida (`|dif|`) y la tolerancia (`tol`), para ver el
+  margen.
+- `FALLA <nombre>`: no se cumple. Las líneas siguientes muestran el valor
+  obtenido y el esperado y, en las numéricas, la diferencia y la
+  tolerancia.
+
+El resumen final cuenta las verificaciones aprobadas y fallidas de cada
+programa. Si un programa termina con error sin escribir ninguna línea
+`FALLA`, por ejemplo por una comprobación de `-fcheck=all`, se muestra su
+código de salida y cuenta como una falla. `Problemas de compilacion` cuenta
+los errores y las advertencias del compilador.
+
+Ejemplo real, con partes omitidas (`...`):
+
+```text
+$ bash pruebas/fortran/ejecutar_pruebas.sh
+== Compilacion de los modulos en build/pruebas ==
+gfortran -std=f2008 -Wall -Wextra -pedantic -fcheck=all -J build/pruebas -c src/fortran/constantes.f90 -o build/pruebas/constantes.o
+...
+== prueba_busqueda ==
+OK  buscar_beta, caso de estudio: exito
+OK  buscar_beta, caso de estudio: motivo
+OK  buscar_beta, caso de estudio: simulacion final exitosa
+OK  buscar_beta, caso de estudio: v = objetivo                    |dif| = 5.991E-007  tol = 1.000E-006
+OK  buscar_beta, caso de estudio: x = H                           |dif| = 9.279E-009  tol = 1.111E-008
+OK  buscar_beta, caso de estudio: beta = m g / objetivo           |dif| = 1.547E-004  tol = 2.582E-004
+OK  buscar_beta, caso de estudio: t frente a la analitica         |dif| = 4.845E-009  tol = 8.649E-009
+OK  buscar_beta, caso de estudio: v frente a la analitica         |dif| = 2.220E-015  tol = 5.255E-015
+...
+== Resumen ==
+  prueba_busqueda        41 aprobadas,    0 fallidas
+  prueba_modelo          31 aprobadas,    0 fallidas
+  prueba_simulacion      54 aprobadas,    0 fallidas
+  prueba_validacion      64 aprobadas,    0 fallidas
+  prueba_programa        32 aprobadas,    0 fallidas
+  Total                 222 aprobadas,    0 fallidas
+  Problemas de compilacion: 0
+Resultado: todas las pruebas pasaron.
+```
+
 ## Versionamiento
+
+### v0.7.6 — Instrucciones de las pruebas en Fortran
+
+- Subsección "Pruebas" en "Compilación y uso (Fortran)": el comando, qué
+  cubre cada programa, cómo leer el resumen y un ejemplo real.
+- `prueba_busqueda` agrega alturas a ambos lados del umbral de
+  viabilidad, que faltaban para detectar un umbral distinto de
+  objetivo − tolerancia.
 
 ### v0.7.5 — Pruebas del programa principal
 

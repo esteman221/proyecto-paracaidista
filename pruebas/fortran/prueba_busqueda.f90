@@ -10,8 +10,9 @@
 !       velocidad dentro de la tolerancia, distancia igual a la altura,
 !       beta frente a la que da la velocidad límite, y tiempo y velocidad
 !       de impacto frente a la solución analítica con el beta hallado;
-!     - objetivo inalcanzable (altura 0.1 m) y objetivo alcanzado sin
-!       resistencia (altura v² / (2 g));
+!     - objetivo inalcanzable (altura 0.1 m), objetivo alcanzado sin
+!       resistencia (altura v² / (2 g)) y alturas a ambos lados del umbral
+!       de viabilidad;
 !     - los demás motivos de fallo: viabilidad no finita, solución no
 !       encerrada, límite de iteraciones y fallo de una simulación.
 !
@@ -64,6 +65,7 @@ program prueba_busqueda
    call probar_busqueda_exitosa('buscar_beta, masa del equipo 0', masa_sin_equipo, configuracion, fallos)
    call probar_inalcanzable(configuracion, fallos)
    call probar_sin_resistencia(configuracion, fallos)
+   call probar_borde_viabilidad(configuracion, fallos)
    call probar_viabilidad_no_finita(configuracion, fallos)
    call probar_sin_encierro(configuracion, fallos)
    call probar_limite_iteraciones(configuracion, fallos)
@@ -183,6 +185,55 @@ contains
       call verificar_entero('buscar_beta, H = v^2/(2 g): simulaciones', resultado%simulaciones, 1, fallos)
 
    end subroutine probar_sin_resistencia
+
+   ! --------------------------------------------------------------------------
+   ! probar_borde_viabilidad (§10.3)
+   !
+   ! Propósito:
+   !   Comprobar el umbral de §10.3 a ambos lados, con alturas tales que
+   !   raíz(2 g H) queda a 2 tolerancias y a media tolerancia por debajo
+   !   del objetivo:
+   !     - objetivo - 2 tol: menor que objetivo - tol, así que es
+   !       inalcanzable;
+   !     - objetivo - tol / 2: dentro de la tolerancia, así que se alcanza
+   !       sin resistencia. La caída libre simulada difiere de raíz(2 g H)
+   !       en g * 5e-9 ≈ 5e-8 m/s como mucho, y su velocidad sigue a menos
+   !       de una tolerancia del objetivo.
+   !   Sin este caso, un umbral distinto de objetivo - tol pasaría las demás
+   !   pruebas, que usan alturas lejos del borde o justo en él.
+   !
+   ! Entradas y salidas:
+   !   configuracion : parámetros por defecto.
+   !   fallos        : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_borde_viabilidad(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      type(resultado_busqueda) :: resultado
+      real(rk) :: tolerancia, velocidad_libre
+
+      tolerancia = configuracion%tolerancia_velocidad
+
+      velocidad_libre = velocidad_objetivo - 2.0_rk * tolerancia
+      resultado = buscar_beta(masa_caso, velocidad_libre**2 / (2.0_rk * gravedad), &
+                              velocidad_objetivo, configuracion)
+      call verificar_verdadero('buscar_beta, raiz(2 g H) = objetivo - 2 tol: sin exito', &
+                               .not. resultado%exito, fallos)
+      call verificar_texto('buscar_beta, raiz(2 g H) = objetivo - 2 tol: motivo', resultado%motivo, &
+                           'Velocidad objetivo inalcanzable', fallos)
+
+      velocidad_libre = velocidad_objetivo - tolerancia / 2.0_rk
+      resultado = buscar_beta(masa_caso, velocidad_libre**2 / (2.0_rk * gravedad), &
+                              velocidad_objetivo, configuracion)
+      call verificar_verdadero('buscar_beta, raiz(2 g H) = objetivo - tol/2: exito', &
+                               resultado%exito, fallos)
+      call verificar_texto('buscar_beta, raiz(2 g H) = objetivo - tol/2: motivo', resultado%motivo, &
+                           'Objetivo alcanzado sin resistencia', fallos)
+      call verificar_cercano('buscar_beta, raiz(2 g H) = objetivo - tol/2: v = objetivo', &
+                             resultado%caida%v, velocidad_objetivo, tolerancia, fallos)
+
+   end subroutine probar_borde_viabilidad
 
    ! --------------------------------------------------------------------------
    ! probar_viabilidad_no_finita (§10.3, §10.6)
