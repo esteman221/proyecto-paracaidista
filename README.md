@@ -38,6 +38,15 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.5 — Función simular_caida en Fortran
+
+- Función pura `simular_caida` en `src/fortran/simulacion.f90`.
+- Avance con paso fijo desde el reposo y selección del paso según
+  beta y la masa.
+- Refinamiento del impacto desde el estado anterior al suelo.
+- Causas de fallo: paso inválido, resultado no finito, tiempo detenido
+  y límite de pasos.
+
 ### v0.6.4 — Función refinar_impacto en Fortran
 
 - Archivo `src/fortran/simulacion.f90` con la función pura
