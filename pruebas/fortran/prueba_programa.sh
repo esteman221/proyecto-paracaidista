@@ -9,8 +9,9 @@
 #   todos sus módulos). Le entrega los datos por una tubería, como en el
 #   README (printf ... | paracaidista), y comprueba por separado la salida
 #   estándar, la salida de errores y el código de salida:
-#     - caso de estudio y masa del equipo 0: resultados con beta y la
-#       velocidad en km/h, sin errores;
+#     - caso de estudio y masa del equipo 0: sin errores, y beta y la
+#       velocidad en km/h comparadas numéricamente con valores calculados
+#       aquí a partir de los datos del problema;
 #     - texto no numérico, masa negativa, altura 0.1 m y fin de archivo
 #       prematuro: el mensaje exacto "Error: <motivo>" en la salida de
 #       errores y ningún resultado;
@@ -60,14 +61,27 @@ error_lectura="Error: Lectura incorrecta; se requieren valores numericos"
 error_signos="Error: Persona y altura deben ser positivas; equipo no negativo"
 error_inalcanzable="Error: Velocidad objetivo inalcanzable"
 
-# Líneas de resultados del caso de estudio. Los valores no se escriben
-# completos: basta con los primeros dígitos de beta (573.88, deducido de
-# m g / objetivo = 573.885...) y de la velocidad en km/h (7.99999...,
-# dentro de la tolerancia de 1e-6 m/s = 3.6e-6 km/h).
-linea_beta_caso='^Coeficiente de resistencia beta: +573\.88[0-9]* kg/s$'
-linea_kmh='^Velocidad de impacto: +7\.99999[0-9]* km/h$'
-# Con masa 80 kg, beta = 80 g / objetivo = 353.16... kg/s.
-linea_beta_sin_equipo='^Coeficiente de resistencia beta: +353\.16[0-9]* kg/s$'
+# Datos del caso de estudio, en kg y m.
+persona=80
+equipo=50
+altura=1500
+
+# Datos del problema, escritos aquí a partir del enunciado y de los
+# documentos, y no tomados del programa: g = 9.81 m/s² (modelo-matematico.md
+# §3), objetivo de 8 km/h con 1 m/s = 3.6 km/h (§7) y tolerancia de la
+# velocidad de impacto de 1e-6 m/s (disenno-algoritmo.md §10.2). Beta no se
+# escribe: se deduce de ellos (modelo-matematico.md §8).
+gravedad=9.81
+objetivo_kmh=8
+factor_kmh=3.6
+tolerancia_velocidad=1e-6
+# Los resultados se muestran con seis decimales, así que el valor impreso
+# difiere del calculado en hasta 5e-7 por el redondeo de la impresión.
+redondeo_impresion=5e-7
+
+# Columna aproximada de la diferencia y la tolerancia en las líneas "OK",
+# la misma de aserciones.f90.
+ancho_nombre=62
 
 fallos=0
 
@@ -92,13 +106,21 @@ ejecutar() {
 }
 
 # -----------------------------------------------------------------------------
-# informar <nombre> <aprobada: 0 o 1> <detalle>
+# informar <nombre> <aprobada: 0 o 1> <detalle> [detalle de la línea OK]
 #   Escribe "OK  <nombre>" o "FALLA <nombre>" seguido del detalle sangrado.
+#   Si se da un detalle para la línea OK, se escribe en la misma línea,
+#   alineado como en aserciones.f90.
 # -----------------------------------------------------------------------------
 informar() {
-   local nombre="$1" aprobada="$2" detalle="$3"
+   local nombre="$1" aprobada="$2" detalle="$3" detalle_ok="${4:-}" relleno
    if [ "$aprobada" -eq 0 ]; then
-      echo "OK  $nombre"
+      if [ -n "$detalle_ok" ]; then
+         relleno=$((ancho_nombre - ${#nombre}))
+         if [ "$relleno" -lt 1 ]; then relleno=1; fi
+         printf 'OK  %s%*s%s\n' "$nombre" "$relleno" '' "$detalle_ok"
+      else
+         echo "OK  $nombre"
+      fi
    else
       echo "FALLA $nombre"
       printf '%s\n' "$detalle" | sed 's/^/      /'
@@ -125,61 +147,126 @@ verificar_error() {
    informar "programa, $1: sin resultados" "$aprobada" "$(printf 'salida estandar:\n%s' "$salida")"
 }
 
-# verificar_exito <caso> <patrón de la línea de beta>: no hay errores y la
-# salida contiene la línea de beta y la de km/h.
+# -----------------------------------------------------------------------------
+# valor_resultado <etiqueta> <unidad>
+#   Escribe el número de la única línea de la salida estándar que empieza con
+#   la etiqueta y termina con la unidad ("etiqueta   valor unidad", como la
+#   escribe mostrar_resultados). No escribe nada si no hay exactamente una.
+# -----------------------------------------------------------------------------
+valor_resultado() {
+   awk -v etiqueta="$1" -v unidad="$2" '
+      index($0, etiqueta) == 1 && $NF == unidad { valor = $(NF - 1); n++ }
+      END { if (n == 1) print valor }' <<< "$salida"
+}
+
+# -----------------------------------------------------------------------------
+# verificar_cercano <nombre> <obtenido> <esperado> <tolerancia>
+#   Comprueba con awk que |obtenido - esperado| <= tolerancia, como
+#   verificar_cercano de aserciones.f90. Un obtenido vacío o que no sea un
+#   número decimal falla.
+# -----------------------------------------------------------------------------
+verificar_cercano() {
+   local nombre="$1" obtenido="$2" esperado="$3" tolerancia="$4"
+   local aprobada diferencia tolerancia_texto
+   read -r aprobada diferencia tolerancia_texto < <(awk -v x="$obtenido" -v e="$esperado" -v t="$tolerancia" '
+      BEGIN {
+         if (x !~ /^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$/) {
+            printf "1 - %.3E\n", t
+         } else {
+            d = x - e
+            if (d < 0) d = -d
+            printf "%d %.3E %.3E\n", (d <= t) ? 0 : 1, d, t
+         }
+      }')
+   informar "$nombre" "$aprobada" \
+      "$(printf 'obtenido   : "%s"\nesperado   : %s\n|dif|      : %s\ntolerancia : %s\nsalida estandar:\n%s' \
+         "$obtenido" "$esperado" "$diferencia" "$tolerancia_texto" "$salida")" \
+      "|dif| = $diferencia  tol = $tolerancia_texto"
+}
+
+# -----------------------------------------------------------------------------
+# referencia_beta <masa de la persona> <masa del equipo>
+#   Escribe la beta de referencia, m g / objetivo, y la tolerancia de la beta
+#   impresa. Con 1500 m la llegada ocurre a la velocidad límite
+#   (beta T / m ≈ 3000), así que beta = m g / v y
+#   |beta - m g / objetivo| <= beta_ref tol / (objetivo - tol), la misma cota
+#   de prueba_busqueda.f90; se suma el redondeo de la impresión.
+# -----------------------------------------------------------------------------
+referencia_beta() {
+   awk -v persona="$1" -v equipo="$2" -v g="$gravedad" -v vk="$objetivo_kmh" -v f="$factor_kmh" \
+       -v tol="$tolerancia_velocidad" -v r="$redondeo_impresion" '
+      BEGIN {
+         objetivo = vk / f
+         beta = (persona + equipo) * g / objetivo
+         printf "%.17g %.17g\n", beta, beta * tol / (objetivo - tol) + r
+      }'
+}
+
+# -----------------------------------------------------------------------------
+# referencia_kmh
+#   Escribe la velocidad objetivo en km/h y la tolerancia de la velocidad
+#   impresa: la de la búsqueda pasada a km/h (1e-6 m/s = 3.6e-6 km/h) más el
+#   redondeo de la impresión. Cubre velocidades por encima y por debajo del
+#   objetivo.
+# -----------------------------------------------------------------------------
+referencia_kmh() {
+   awk -v vk="$objetivo_kmh" -v f="$factor_kmh" -v tol="$tolerancia_velocidad" -v r="$redondeo_impresion" '
+      BEGIN { printf "%.17g %.17g\n", vk, tol * f + r }'
+}
+
+# verificar_exito <caso> <masa de la persona> <masa del equipo>: no hay
+# errores, y beta y la velocidad en km/h coinciden con las de referencia.
 verificar_exito() {
-   local aprobada=1
+   local caso="$1" aprobada=1 beta_ref cota_beta kmh_ref cota_kmh
    if [ -z "$errores" ]; then aprobada=0; fi
-   informar "programa, $1: salida de errores vacia" "$aprobada" \
+   informar "programa, $caso: salida de errores vacia" "$aprobada" \
       "$(printf 'salida de errores:\n%s' "$errores")"
-   aprobada=1
-   if grep -Eq "$2" <<< "$salida"; then aprobada=0; fi
-   informar "programa, $1: linea de beta" "$aprobada" \
-      "$(printf 'patron: %s\nsalida estandar:\n%s' "$2" "$salida")"
-   aprobada=1
-   if grep -Eq "$linea_kmh" <<< "$salida"; then aprobada=0; fi
-   informar "programa, $1: linea de km/h" "$aprobada" \
-      "$(printf 'patron: %s\nsalida estandar:\n%s' "$linea_kmh" "$salida")"
+   read -r beta_ref cota_beta < <(referencia_beta "$2" "$3")
+   verificar_cercano "programa, $caso: beta = m g / objetivo" \
+      "$(valor_resultado 'Coeficiente de resistencia beta:' 'kg/s')" "$beta_ref" "$cota_beta"
+   read -r kmh_ref cota_kmh < <(referencia_kmh)
+   verificar_cercano "programa, $caso: velocidad = 8 km/h" \
+      "$(valor_resultado 'Velocidad de impacto:' 'km/h')" "$kmh_ref" "$cota_kmh"
 }
 
 # --- Ejecuciones exitosas -----------------------------------------------------
-ejecutar '80\n50\n1500\n'
+ejecutar "$persona\n$equipo\n$altura\n"
 verificar_codigo "caso de estudio"
-verificar_exito "caso de estudio" "$linea_beta_caso"
+verificar_exito "caso de estudio" "$persona" "$equipo"
 
-ejecutar '80\n0\n1500\n'
+ejecutar "$persona\n0\n$altura\n"
 verificar_codigo "masa del equipo 0"
-verificar_exito "masa del equipo 0" "$linea_beta_sin_equipo"
+verificar_exito "masa del equipo 0" "$persona" 0
 
 # BOM de UTF-8 (EF BB BF) antes del primer dato, como lo antepone Windows
 # PowerShell 5.1 con la consola en UTF-8.
-ejecutar '\xef\xbb\xbf80\n50\n1500\n'
+ejecutar "\xef\xbb\xbf$persona\n$equipo\n$altura\n"
 verificar_codigo "entrada con BOM"
-verificar_exito "entrada con BOM" "$linea_beta_caso"
+verificar_exito "entrada con BOM" "$persona" "$equipo"
 
-ejecutar '80\r\n50\r\n1500\r\n'
+ejecutar "$persona\r\n$equipo\r\n$altura\r\n"
 verificar_codigo "finales CRLF"
-verificar_exito "finales CRLF" "$linea_beta_caso"
+verificar_exito "finales CRLF" "$persona" "$equipo"
 
-ejecutar '80\n50\n1500'
+ejecutar "$persona\n$equipo\n$altura"
 verificar_codigo "sin salto de linea final"
-verificar_exito "sin salto de linea final" "$linea_beta_caso"
+verificar_exito "sin salto de linea final" "$persona" "$equipo"
 
 # --- Errores ------------------------------------------------------------------
-ejecutar 'abc\n50\n1500\n'
+ejecutar "abc\n$equipo\n$altura\n"
 verificar_codigo "texto abc"
 verificar_error "texto abc" "$error_lectura"
 
-ejecutar '-80\n50\n1500\n'
+ejecutar "-$persona\n$equipo\n$altura\n"
 verificar_codigo "masa de la persona negativa"
 verificar_error "masa de la persona negativa" "$error_signos"
 
-ejecutar '80\n50\n0.1\n'
+ejecutar "$persona\n$equipo\n0.1\n"
 verificar_codigo "altura 0.1 m"
 verificar_error "altura 0.1 m" "$error_inalcanzable"
 
 # Solo dos líneas: la tercera lectura encuentra el fin de archivo.
-ejecutar '80\n50\n'
+ejecutar "$persona\n$equipo\n"
 verificar_codigo "fin de archivo prematuro"
 verificar_error "fin de archivo prematuro" "$error_lectura"
 

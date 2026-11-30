@@ -390,6 +390,16 @@ Resultado: todas las pruebas pasaron.
 
 ## Versionamiento
 
+### v0.7.7 — Comparación numérica en la prueba del programa
+
+- `prueba_programa.sh` extrae con awk beta y la velocidad en km/h de la
+  salida y los compara como números, en lugar de buscar dígitos fijos.
+- Beta se compara con m g / objetivo, calculada en el script con los
+  datos del problema, con la cota de la tolerancia de velocidad más el
+  redondeo de la impresión.
+- La velocidad se acepta por encima o por debajo de 8 km/h dentro de
+  3.6e-6 km/h más ese redondeo.
+
 ### v0.7.6 — Instrucciones de las pruebas en Fortran
 
 - Subsección "Pruebas" en "Compilación y uso (Fortran)": el comando, qué
