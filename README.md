@@ -38,6 +38,13 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.1 — Tipos de configuración y resultados en Fortran
+
+- Archivo `src/fortran/tipos.f90` con la configuración numérica y los
+  resultados del impacto, de la simulación y de la búsqueda de beta.
+- Valores por defecto tomados de las tablas del diseño.
+- Contadores de simulaciones y pasos RK4 para el demo de latencia.
+
 ### v0.6 — Módulo de constantes en Fortran
 
 - Archivo `src/fortran/constantes.f90` con la clase de real de doble
