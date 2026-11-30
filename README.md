@@ -38,6 +38,17 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.14 — Correcciones de la lectura de datos en Fortran
+
+- `capturar_entrada` lee cada línea sin avanzar (`advance='no'`) para
+  distinguir una línea completa de una recortada; una línea que no cabe
+  se descarta y se rechaza siempre, no solo cuando su carácter 256 no
+  es un espacio.
+- La última línea sin salto final se sigue aceptando y se conserva la
+  eliminación del retorno de carro final.
+- `convertir_texto_a_real` ignora los tabuladores a los lados del
+  número; los internos se siguen rechazando.
+
 ### v0.6.13 — Constante de la velocidad objetivo en Fortran
 
 - Constante `velocidad_objetivo` (8 / 3.6 m/s) en

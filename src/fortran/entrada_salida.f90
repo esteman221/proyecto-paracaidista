@@ -24,7 +24,7 @@
 !     usa. Así las funciones matemáticas no leen ni imprimen datos.
 ! =============================================================================
 module entrada_salida
-   use, intrinsic :: iso_fortran_env, only: input_unit, output_unit, error_unit
+   use, intrinsic :: iso_fortran_env, only: input_unit, output_unit, error_unit, iostat_eor
    use constantes, only: rk, factor_kmh
    use tipos, only: resultado_caida
    implicit none
@@ -36,8 +36,8 @@ module entrada_salida
    public :: mostrar_error
 
    ! Largo del texto donde se captura cada entrada. Sobra para cualquier
-   ! número razonable; una línea que lo llena por completo se rechaza
-   ! (ver capturar_entrada) para no aceptar una entrada recortada.
+   ! número razonable; una línea de este largo o mayor se rechaza (ver
+   ! capturar_entrada) para no aceptar una entrada recortada.
    integer, parameter :: largo_entrada = 256
 
 contains
@@ -57,16 +57,19 @@ contains
    !     "80+5"   -> 8e6    "80-5" -> 8e-4   (exponente sin letra)
    !     "1.5q3"  -> 1500   (exponente Q, extensión de GNU)
    !   Por eso, antes de leer, se exige una forma estricta:
-   !     1. Tras quitar los espacios de los extremos (adjustl y len_trim),
-   !        el texto no puede estar vacío.
+   !     1. Los tabuladores se cambian por espacios y, tras quitar los
+   !        espacios de los extremos (adjustl y len_trim), el texto no puede
+   !        estar vacío. Así un tabulador a los lados se ignora igual que un
+   !        espacio.
    !     2. Solo puede contener dígitos, signos (+ -), punto decimal, las
    !        letras de exponente e/E y d/D, y las letras de "Inf",
    !        "Infinity" y "NaN" (i n f t y a, en mayúscula o minúscula).
    !        Esta lista de caracteres permitidos excluye todos los
    !        separadores y caracteres especiales de la lectura dirigida por
-   !        lista: espacio interno, tabulador, coma, punto y coma, barra (/),
-   !        asterisco (*), comillas y paréntesis; también el exponente Q y
-   !        cualquier carácter de control.
+   !        lista: espacio o tabulador internos (el tabulador ya es un
+   !        espacio), coma, punto y coma, barra (/), asterisco (*), comillas
+   !        y paréntesis; también el exponente Q y cualquier otro carácter
+   !        de control.
    !     3. Un signo solo puede ir al principio o justo después de una letra
    !        de exponente (e, E, d, D). Así "80-5" se rechaza en lugar de
    !        leerse como 80e-5, y "1e-5" sigue siendo válido.
@@ -86,8 +89,8 @@ contains
    !   El separador decimal es el punto; "80,5" no es un número válido.
    !
    ! Entradas:
-   !   texto : texto capturado de la consola (puede traer espacios a los
-   !           lados, que se ignoran).
+   !   texto : texto capturado de la consola (puede traer espacios o
+   !           tabuladores a los lados, que se ignoran).
    !
    ! Salidas:
    !   valor    : número leído, en las unidades que tenga el dato; vale 0
@@ -116,8 +119,16 @@ contains
       valor = 0.0_rk
       correcto = .false.
 
-      ! Regla 1: se descartan los espacios iniciales y finales.
-      limpio = adjustl(texto)
+      ! Regla 1: los tabuladores pasan a ser espacios (adjustl y len_trim
+      ! solo reconocen el espacio) y se descartan los espacios iniciales y
+      ! finales.
+      limpio = texto
+      do posicion = 1, len(limpio)
+         if (limpio(posicion:posicion) == achar(9)) then
+            limpio(posicion:posicion) = ' '
+         end if
+      end do
+      limpio = adjustl(limpio)
       largo = len_trim(limpio)
 
       ! Regla 3: se recorre todo el texto (sin salidas anticipadas) y basta
@@ -164,15 +175,29 @@ contains
    !
    ! Salidas:
    !   texto     : línea leída; queda en blanco si no se pudo capturar.
-   !   capturada : verdadero si se leyó una línea completa. Es falso si hubo
-   !               fin de archivo, error de lectura o una línea que llenó
-   !               todo el texto (pudo quedar recortada y no se puede saber
-   !               si el resto era parte del número).
+   !   capturada : verdadero solo si se leyó la línea completa. Es falso si
+   !               hubo fin de archivo o error de lectura, o si la línea
+   !               tiene len(texto) caracteres o más: no cabe completa y no se
+   !               puede saber si el resto era parte del número.
    !
    ! Notas:
    !   - flush asegura que la indicación aparezca antes de esperar la
    !     respuesta, incluso cuando la salida estándar no es una terminal
    !     (por ejemplo, en la consola de Git Bash o al redirigir).
+   !   - La lectura es no avanzante (advance='no') para distinguir una línea
+   !     completa de una recortada: una lectura avanzante con '(A)' recorta
+   !     en silencio lo que no cabe, y "8" seguido de 300 espacios y "abc"
+   !     se habría aceptado como 8.
+   !       * iostat_eor: se llegó al fin de la línea, que cabe completa.
+   !       * 0: el texto se llenó y la línea continúa; se descarta el resto
+   !         con una lectura avanzante sin variables, para que la siguiente
+   !         entrada empiece en la línea siguiente, y se rechaza.
+   !       * cualquier otro valor: fin de archivo o error de lectura.
+   !   - Última línea sin salto final: con gfortran 16.2 se obtiene
+   !     iostat_eor y la línea se acepta como cualquier otra. Si un
+   !     compilador informara fin de archivo (iostat_end), el estándar deja
+   !     indefinido el texto leído, por lo que esa entrada se cuenta como no
+   !     capturada.
    !   - Si la línea termina en un retorno de carro (archivo con finales
    !     CRLF leído en Linux), ese carácter pertenece al fin de línea y no
    !     al dato, por lo que se elimina. gfortran en Windows ya lo elimina.
@@ -182,29 +207,42 @@ contains
       character(len=*), intent(out) :: texto
       logical, intent(out) :: capturada
 
-      integer :: estado, largo
+      ! Resultado de la lectura de la línea y del descarte de su resto.
+      integer :: estado, estado_resto
+      ! Cantidad de caracteres de la línea transferidos al texto.
+      integer :: leidos
 
       write(output_unit, '(A)', advance='no') indicacion
       flush(output_unit)
 
       texto = ''
-      read(input_unit, '(A)', iostat=estado) texto
-      capturada = (estado == 0)
+      leidos = 0
+      read(input_unit, '(A)', advance='no', size=leidos, iostat=estado) texto
 
-      if (capturada) then
+      if (estado == iostat_eor) then
 
-         largo = len_trim(texto)
+         ! La línea está completa.
+         capturada = .true.
 
-         if (largo == len(texto)) then
-            capturada = .false.
-         else if (largo > 0) then
-            if (texto(largo:largo) == achar(13)) then
-               texto(largo:largo) = ' '
+         if (leidos > 0) then
+            if (texto(leidos:leidos) == achar(13)) then
+               texto(leidos:leidos) = ' '
             end if
          end if
 
+      else if (estado == 0) then
+
+         ! La línea no cabe en el texto: se descarta su resto. Un fin de
+         ! archivo en este descarte no cambia la decisión, por eso
+         ! estado_resto no se consulta.
+         read(input_unit, '(A)', iostat=estado_resto)
+         capturada = .false.
+         texto = ''
+
       else
 
+         ! Fin de archivo o error de lectura.
+         capturada = .false.
          texto = ''
 
       end if
