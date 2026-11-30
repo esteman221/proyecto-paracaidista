@@ -38,6 +38,14 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.7 — Validación de datos en Fortran
+
+- Archivo `src/fortran/validacion.f90` con la subrutina pura
+  `validar_datos`, sin entrada ni salida por consola.
+- Comprueba que los valores sean finitos, que la persona y la altura
+  sean positivas y que el equipo no sea negativo.
+- Calcula la masa total y verifica que la suma sea finita.
+
 ### v0.6.6 — Función buscar_beta en Fortran
 
 - Archivo `src/fortran/busqueda.f90` con la función pura `buscar_beta`.
