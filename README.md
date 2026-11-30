@@ -291,6 +291,17 @@ El ejecutable queda más grande, pero no depende de esas DLL.
 
 ## Versionamiento
 
+### v0.7 — Base de pruebas en Fortran
+
+- Carpeta `pruebas/fortran/` con el módulo `aserciones`, que informa cada
+  verificación con `OK` o `FALLA` y cuenta las fallas.
+- Módulo `solucion_analitica` con la solución exacta del modelo, estable
+  cuando beta·t/m es pequeño, el tiempo de impacto por Newton y las cotas
+  de error de RK4 y del impacto.
+- Script `ejecutar_pruebas.sh`: compila sin advertencias, ejecuta los
+  programas de prueba y resume los resultados.
+- `.gitattributes` con finales LF para los scripts `.sh`.
+
 ### v0.6.23 — Precisiones en las instrucciones de uso en Fortran
 
 - La nota de las DLL indica cuándo falla el programa y qué significa

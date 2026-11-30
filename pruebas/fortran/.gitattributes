@@ -1,0 +1,6 @@
+# Los scripts de bash deben tener finales de línea LF en cualquier sistema:
+# con core.autocrlf=true, Git los dejaría con CRLF al clonar en Windows y el
+# bash de Linux o WSL no podría ejecutarlos. Este archivo está en
+# pruebas/fortran/ para que la regla solo afecte a las pruebas de Fortran,
+# como src/fortran/.gitattributes en la implementación.
+*.sh text eol=lf
