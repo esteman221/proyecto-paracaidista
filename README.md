@@ -336,6 +336,13 @@ junto con `-static`.
 
 ## Versionamiento
 
+### v0.6.21 — Descarte de varios BOM al inicio de la línea en Fortran
+
+- `capturar_entrada` descarta todos los BOM de UTF-8 consecutivos al
+  inicio de la línea, con un bucle controlado por bandera.
+- Corrige la entrada desde Windows PowerShell 5.1 con
+  `$OutputEncoding = [System.Text.Encoding]::UTF8`, que antepone dos BOM.
+
 ### v0.6.20 — Precisiones en comentarios de Fortran
 
 - `mostrar_valor` aclara que, por debajo de 1e-3, el formato fijo

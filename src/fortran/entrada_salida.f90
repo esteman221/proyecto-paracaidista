@@ -219,13 +219,17 @@ contains
    !     con que el compilador preconecta input_unit: así, al llegar al fin
    !     de la línea (iostat_eor), el resto del texto queda relleno con
    !     espacios, como el estándar define para ese modo.
-   !   - Si la línea empieza con la marca de orden de bytes (BOM) de UTF-8,
-   !     los bytes EF BB BF, se descarta. Windows PowerShell 5.1 con la
-   !     consola en UTF-8 (página 65001) la antepone a la entrada al
-   !     encadenar datos ('80','50','1500' | paracaidista.exe) o al usar
-   !     Get-Content, y sin este paso el primer valor se rechazaría. Se
-   !     comprueba en todas las líneas porque un BOM nunca forma parte de un
-   !     número.
+   !   - Si la línea empieza con una o más marcas de orden de bytes (BOM) de
+   !     UTF-8, los bytes EF BB BF, se descartan todas las consecutivas.
+   !     Windows PowerShell 5.1 con la consola en UTF-8 (página 65001) las
+   !     antepone a la entrada al encadenar datos
+   !     ('80','50','1500' | paracaidista.exe) o al usar Get-Content, y sin
+   !     este paso el primer valor se rechazaría. Puede llegar más de una:
+   !     con $OutputEncoding = [System.Text.Encoding]::UTF8 llegan dos, la
+   !     del preámbulo de [Console]::InputEncoding y la de $OutputEncoding.
+   !     Se comprueba en todas las líneas porque un BOM nunca forma parte de
+   !     un número; uno que no esté al inicio se sigue rechazando al
+   !     convertir.
    !   - Si la línea termina en un retorno de carro (archivo con finales
    !     CRLF leído en Linux), ese carácter pertenece al fin de línea y no
    !     al dato, por lo que se elimina. gfortran en Windows ya lo elimina.
@@ -245,6 +249,8 @@ contains
       integer :: estado, estado_resto
       ! Cantidad de caracteres de la línea transferidos al texto.
       integer :: leidos
+      ! Verdadero mientras el texto empiece con un BOM.
+      logical :: hay_bom
 
       write(output_unit, '(A)', advance='no') indicacion
       flush(output_unit)
@@ -258,14 +264,26 @@ contains
          ! La línea está completa.
          capturada = .true.
 
-         ! Se descarta un BOM inicial; el resto se desplaza al principio
-         ! (la asignación con solapamiento es válida en Fortran).
+         ! Se descartan todos los BOM iniciales consecutivos; tras cada uno
+         ! el resto se desplaza al principio (la asignación con solapamiento
+         ! es válida en Fortran). La comparación solo se hace si quedan al
+         ! menos len(marca_bom) caracteres, porque Fortran no garantiza
+         ! evaluar en cortocircuito y texto(1:3) podría salirse del texto.
+         ! El bucle termina porque cada vuelta resta len(marca_bom) a leidos.
+         hay_bom = .false.
          if (leidos >= len(marca_bom)) then
-            if (texto(1:len(marca_bom)) == marca_bom) then
-               texto = texto(len(marca_bom) + 1:)
-               leidos = leidos - len(marca_bom)
-            end if
+            hay_bom = texto(1:len(marca_bom)) == marca_bom
          end if
+
+         do while (hay_bom)
+            texto = texto(len(marca_bom) + 1:)
+            leidos = leidos - len(marca_bom)
+
+            hay_bom = .false.
+            if (leidos >= len(marca_bom)) then
+               hay_bom = texto(1:len(marca_bom)) == marca_bom
+            end if
+         end do
 
          if (leidos > 0) then
             if (texto(leidos:leidos) == achar(13)) then
