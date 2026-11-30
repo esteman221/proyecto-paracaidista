@@ -420,6 +420,20 @@ decimales, por eso su diferencia es la del valor impreso.
 
 ## Versionamiento
 
+### v0.8 — Demo de latencia en Fortran
+
+- Programa `investigacion/demos/fortran/demo_latencia.f90`, no
+  interactivo: masas, altura y repeticiones como argumentos opcionales;
+  por defecto, el caso de estudio y 30 repeticiones.
+- Reutiliza `buscar_beta`, `validar_datos` y `convertir_texto_a_real`.
+- Mide solo `buscar_beta` con `system_clock` de 64 bits, cada repetición
+  por separado y después de una llamada de calentamiento.
+- Variables `volatile` para que la optimización no saque la llamada del
+  bucle ni la elimine.
+- Módulo `estadisticas.f90`: media, mínimo, máximo, mediana y desviación
+  estándar muestral.
+- Salida en líneas `clave = valor` y un bloque CSV con cada tiempo.
+
 ### v0.7.16 — Precisiones en las instrucciones de las pruebas
 
 - Ejemplo y totales de la subsección "Pruebas" tomados de la salida real
