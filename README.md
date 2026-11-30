@@ -390,6 +390,16 @@ Resultado: todas las pruebas pasaron.
 
 ## Versionamiento
 
+### v0.7.11 — Robustez del ejecutor de pruebas
+
+- `ejecutar_pruebas.sh` borra el ejecutable antes de compilar el programa
+  principal; si la compilación falla, no ejecuta `prueba_programa` y lo
+  cuenta como una falla, en lugar de probar un ejecutable viejo.
+- Cada programa de prueba tiene un tiempo límite de 300 s cuando existe
+  `timeout` de GNU coreutils.
+- El encabezado del script indica la aritmética que suponen las pruebas
+  (IEEE de doble precisión, sin x87 ni `-ffast-math`).
+
 ### v0.7.10 — Prueba de las constantes del enunciado
 
 - Programa `pruebas/fortran/prueba_constantes.f90`.

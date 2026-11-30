@@ -18,6 +18,15 @@
 #   -std=f2008 -Wall -Wextra -pedantic -fcheck=all. Las pruebas deben
 #   compilar sin advertencias con ellas, así que no se aceptan otras.
 #
+# Aritmética supuesta:
+#   Las cotas y algunos casos de error suponen aritmética IEEE de doble
+#   precisión, sin precisión extendida en los resultados intermedios y con
+#   infinitos, NaN y subnormales, como el SSE2 que gfortran usa por defecto
+#   en x86-64. Con -mfpmath=387 (registros de 80 bits) 2 g H no desborda
+#   con H = huge y la bisección con tolerancia 1e-300 cambia de camino; con
+#   -ffast-math dejan de detectarse Inf y NaN. Por eso no se ofrecen
+#   banderas adicionales.
+#
 # Pasos:
 #   1. Compila en build/pruebas/ los módulos de src/fortran/ (todos menos
 #      main.f90) y los módulos de apoyo de las pruebas (aserciones y
@@ -28,13 +37,20 @@
 #      termina con código distinto de 0 si alguna falla.
 #   3. Compila el programa principal con src/fortran/compilar.sh, con las
 #      mismas banderas, y ejecuta prueba_programa.sh sobre el ejecutable.
+#      Antes borra el ejecutable anterior, para no probar uno viejo si la
+#      compilación falla; si falla, prueba_programa no se ejecuta y cuenta
+#      como una falla.
 #   4. Muestra un resumen con las pruebas aprobadas y fallidas por programa.
 #   Si todavía no hay programas de prueba, los pasos 2 y 3 lo informan y el
 #   resultado depende solo de la compilación.
+#   Si existe timeout (GNU coreutils), cada programa de prueba tiene un
+#   tiempo límite de 300 s; un programa que no termina, por ejemplo por un
+#   bucle de búsqueda que no converge, cuenta como una falla.
 #
 # Salida:
 #   build/pruebas/ en la raíz del repositorio (no se versiona) y el texto
-#   de las pruebas en la salida estándar.
+#   de las pruebas en la salida estándar. El paso 3 sobrescribe
+#   build/fortran/, la carpeta de compilar.sh.
 #
 # Nota: este archivo debe conservar finales de línea LF; con CRLF, bash no
 # puede interpretarlo (ver pruebas/fortran/.gitattributes).
@@ -62,6 +78,18 @@ esac
 if ! command -v "$FC" > /dev/null 2>&1; then
    echo "Error: no se encontro el compilador '$FC'. Instalelo o indique otro con FC." >&2
    exit 1
+fi
+
+# Tiempo límite de cada programa de prueba, en s. Todos terminan en pocos
+# segundos; el límite solo evita que un programa que no termina detenga la
+# ejecución para siempre.
+limite_segundos=300
+# Se usa timeout solo si es el de GNU coreutils (Git Bash, MSYS2, Linux):
+# se comprueba que acepte "timeout N orden", porque en Windows puede
+# encontrarse antes otro timeout.exe con otra sintaxis.
+limitador=()
+if timeout 5 true > /dev/null 2>&1; then
+   limitador=(timeout "$limite_segundos")
 fi
 
 # Se trabaja desde la raíz para mostrar rutas relativas cortas.
@@ -144,18 +172,24 @@ registrar() {
 
 # -----------------------------------------------------------------------------
 # ejecutar_prueba <nombre> <comando...>
-#   Ejecuta un programa de prueba, muestra su salida sin retornos de carro
-#   (gfortran en Windows termina las líneas con CRLF) y la registra.
+#   Ejecuta un programa de prueba con el tiempo límite, si hay timeout,
+#   muestra su salida sin retornos de carro (gfortran en Windows termina las
+#   líneas con CRLF) y la registra. timeout termina con el código 124 cuando
+#   agota el tiempo.
 # -----------------------------------------------------------------------------
 ejecutar_prueba() {
    local nombre="$1"
    shift
-   local archivo="$salida/$nombre.txt" estado=0
+   local archivo="$salida/$nombre.txt" estado=0 nota=""
    echo
    echo "== $nombre =="
-   "$@" 2>&1 | tr -d '\r' > "$archivo" || estado=$?
+   ${limitador[@]+"${limitador[@]}"} "$@" 2>&1 | tr -d '\r' > "$archivo" || estado=$?
    cat "$archivo"
-   registrar "$nombre" "$archivo" "$estado"
+   if [ "${#limitador[@]}" -gt 0 ] && [ "$estado" -eq 124 ]; then
+      nota="tiempo limite de $limite_segundos s agotado"
+      echo "FALLA $nombre: $nota"
+   fi
+   registrar "$nombre" "$archivo" "$estado" "$nota"
 }
 
 # --- 1. Módulos ---------------------------------------------------------------
@@ -228,10 +262,13 @@ echo "== Compilacion del programa principal =="
 registro_principal="$salida/compilar.txt"
 errores_principal="$salida/compilar-errores.txt"
 estado_principal=0
+ejecutable_principal="build/fortran/paracaidista$sufijo"
+# Si quedara el ejecutable de una compilación anterior y esta fallara, se
+# probaría un programa viejo.
+rm -f -- "$ejecutable_principal"
 FC="$FC" FFLAGS="${banderas[*]}" bash "$fuentes/compilar.sh" \
    > "$registro_principal" 2> "$errores_principal" || estado_principal=$?
 cat "$registro_principal"
-ejecutable_principal="build/fortran/paracaidista$sufijo"
 if [ "$estado_principal" -ne 0 ] || [ -s "$errores_principal" ]; then
    cat "$errores_principal"
    echo "FALLA compilacion del programa principal"
@@ -241,7 +278,10 @@ fi
 if [ ! -f "$pruebas/prueba_programa.sh" ]; then
    echo
    echo "Todavia no hay prueba del programa principal ($pruebas/prueba_programa.sh)."
-elif [ ! -f "$ejecutable_principal" ]; then
+elif [ "$estado_principal" -ne 0 ] || [ ! -f "$ejecutable_principal" ]; then
+   echo
+   echo "== prueba_programa =="
+   echo "FALLA prueba_programa: el programa principal no compilo; no se ejecuta"
    registrar prueba_programa /dev/null 1 "el programa principal no compilo"
 else
    ejecutar_prueba prueba_programa bash "$pruebas/prueba_programa.sh" "$ejecutable_principal"
