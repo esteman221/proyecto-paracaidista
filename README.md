@@ -38,6 +38,15 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.17 — Ajustes del script de compilación en Fortran
+
+- Archivo `src/fortran/.gitattributes` que fija finales LF en los
+  scripts `.sh`, para que `compilar.sh` funcione en Linux y WSL aunque
+  se clone en Windows con `core.autocrlf=true`.
+- `compilar.sh` anula `CDPATH` antes de calcular sus rutas.
+- Se documenta que `FFLAGS=""` usa las banderas por defecto y que
+  `FFLAGS` se separa por espacios.
+
 ### v0.6.16 — Comentarios de entrada y salida según la revisión
 
 - Precondiciones documentadas en `capturar_entrada`, `mostrar_valor` y

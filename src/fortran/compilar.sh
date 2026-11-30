@@ -16,6 +16,12 @@
 #   FC     : compilador de Fortran (por defecto gfortran).
 #   FFLAGS : banderas de compilación y enlace (por defecto
 #            -std=f2008 -Wall -Wextra -pedantic -fcheck=all).
+#            - Si FFLAGS no está definida o está vacía (FFLAGS=""), se usan
+#              las banderas por defecto; para compilar sin ninguna bandera
+#              no basta con vaciarla.
+#            - FFLAGS se separa en banderas por los espacios. No se
+#              interpretan comillas, así que una bandera no puede contener
+#              espacios (por ejemplo, una ruta con espacios en -I).
 #
 # Orden de compilación:
 #   constantes -> tipos -> modelo -> simulacion -> busqueda -> validacion
@@ -40,10 +46,16 @@
 # =============================================================================
 set -euo pipefail
 
+# Si CDPATH está definida, cd puede resolver una ruta relativa con ella e
+# imprimir el directorio de destino; ese texto se mezclaría con el de pwd
+# en las sustituciones de abajo y rompería las rutas. Se anula para todo el
+# script. El "--" evita que una ruta que empiece con "-" se tome como opción.
+unset CDPATH
+
 # Las rutas se calculan desde la ubicación del script y no desde el
 # directorio actual, para que funcione sin importar desde dónde se llame.
-directorio_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-raiz="$(cd "$directorio_script/../.." && pwd)"
+directorio_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" > /dev/null && pwd)"
+raiz="$(cd -- "$directorio_script/../.." > /dev/null && pwd)"
 
 FC="${FC:-gfortran}"
 FFLAGS="${FFLAGS:--std=f2008 -Wall -Wextra -pedantic -fcheck=all}"
