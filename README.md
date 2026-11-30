@@ -420,6 +420,15 @@ decimales, por eso su diferencia es la del valor impreso.
 
 ## Versionamiento
 
+### v0.8.3 — Respuesta de la investigación en Fortran
+
+- `investigacion/RESPUESTA.md` con el beta de Fortran, su comparación
+  con la solución analítica y la causa de cada diferencia.
+- Filas de Fortran en los resultados numéricos y en la latencia, con
+  `-O0` y `-O2`, y el entorno de medición.
+- Análisis y conclusión limitados a los datos de Fortran; las filas de
+  C y Pascal no cambian.
+
 ### v0.8.2 — Resultados de latencia en Fortran
 
 - `investigacion/resultados/`: `fortran-latencia.md`,
