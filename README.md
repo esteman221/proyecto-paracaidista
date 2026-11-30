@@ -38,6 +38,12 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.3 — Función paso_rk4 en Fortran
+
+- Subrutina pura `paso_rk4` en `src/fortran/modelo.f90`.
+- Cuatro evaluaciones de `calcular_derivadas` con pendientes sin el
+  factor h, desde el mismo estado inicial del paso.
+
 ### v0.6.2 — Función calcular_derivadas en Fortran
 
 - Archivo `src/fortran/modelo.f90` con la subrutina pura
