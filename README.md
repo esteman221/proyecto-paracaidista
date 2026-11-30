@@ -291,6 +291,16 @@ El ejecutable queda más grande, pero no depende de esas DLL.
 
 ## Versionamiento
 
+### v0.7.3 — Pruebas de buscar_beta
+
+- Programa `pruebas/fortran/prueba_busqueda.f90`.
+- Caso de estudio y salto con masa del equipo 0: velocidad dentro de
+  1e-6 m/s, distancia igual a la altura, beta frente a m g / objetivo, y
+  tiempo y velocidad frente a la solución analítica.
+- Objetivo inalcanzable con 0.1 m y alcanzado sin resistencia con
+  H = v² / (2 g).
+- Demás motivos de fallo de la búsqueda.
+
 ### v0.7.2 — Pruebas de simular_caida y refinar_impacto
 
 - Programa `pruebas/fortran/prueba_simulacion.f90`.
