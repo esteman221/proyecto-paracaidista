@@ -38,6 +38,15 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.12 — Comentarios del núcleo según la revisión
+
+- `calcular_derivadas` y `paso_rk4` documentan por qué son subrutinas
+  puras: devuelven dos valores y equivalen a la FUNCION del diseño.
+- La postcondición de `calcular_derivadas` aclara el caso de
+  desbordamiento y que quien llama verifica la finitud.
+- El comentario de `largo_motivo` indica que se usan los textos ASCII
+  del pseudocódigo y no las variantes con tilde de los diagramas.
+
 ### v0.6.11 — Script de compilación en Fortran
 
 - Script `src/fortran/compilar.sh` que compila los módulos en orden de

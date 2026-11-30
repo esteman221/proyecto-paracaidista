@@ -33,6 +33,13 @@ contains
    !   Evaluar las tasas de cambio del estado de la caída para una velocidad
    !   dada. Solo evalúa; no modifica el estado ni avanza el tiempo.
    !
+   ! Forma:
+   !   El diseño la describe como una FUNCION que devuelve el par
+   !   (derivada_distancia, derivada_velocidad). Fortran no tiene tuplas y
+   !   una función devuelve un solo valor, así que se implementa como
+   !   subrutina pura con dos argumentos intent(out). Es equivalente: no
+   !   tiene efectos secundarios y sus únicos resultados son esas salidas.
+   !
    ! Entradas:
    !   v    : velocidad hacia abajo, en m/s.
    !   masa : masa total (paracaidista + equipo), en kg.
@@ -47,8 +54,13 @@ contains
    !
    ! Postcondiciones:
    !   Con entradas que cumplen las precondiciones, ambas salidas son
-   !   finitas. La posición y el tiempo no intervienen porque el modelo
-   !   no depende explícitamente de ellos (§8).
+   !   finitas salvo desbordamiento: si beta / masa excede el mayor real
+   !   representable (por ejemplo, masa = 1e-10 y beta = 1e300), el cociente
+   !   es infinito y derivada_velocidad puede resultar infinita o NaN. Esta
+   !   subrutina no lo comprueba; quien llama verifica la finitud de los
+   !   resultados, como ya hacen simular_caida y refinar_impacto. La
+   !   posición y el tiempo no intervienen porque el modelo no depende
+   !   explícitamente de ellos (§8).
    ! --------------------------------------------------------------------------
    pure subroutine calcular_derivadas(v, masa, beta, derivada_distancia, derivada_velocidad)
       real(rk), intent(in)  :: v
@@ -71,6 +83,13 @@ contains
    !   incluyen el factor h (convención de §8). Como las derivadas no
    !   dependen de la posición ni del tiempo, cada evaluación solo necesita
    !   la velocidad intermedia (v2, v3, v4).
+   !
+   ! Forma:
+   !   El diseño la describe como una FUNCION que devuelve el par
+   !   (x_nuevo, v_nuevo). Fortran no tiene tuplas y una función devuelve
+   !   un solo valor, así que se implementa como subrutina pura con dos
+   !   argumentos intent(out). Es equivalente: no tiene efectos secundarios
+   !   y sus únicos resultados son esas salidas.
    !
    ! Entradas:
    !   x    : distancia recorrida hacia abajo al inicio del paso, en m.

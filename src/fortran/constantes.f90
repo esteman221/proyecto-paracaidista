@@ -51,8 +51,10 @@ module constantes
    real(rk), parameter :: velocidad_objetivo_kmh = 8.0_rk
 
    ! Largo fijo de los mensajes "motivo" con los que cada función explica
-   ! su resultado. Los textos del diseño son ASCII y miden menos de 80
-   ! caracteres, por lo que caben sin recortarse.
+   ! su resultado. Se usan los textos ASCII, sin tildes, del pseudocódigo
+   ! del diseño (§9.6, §9.7 y §10.6), y no las variantes con tilde de los
+   ! diagramas, para no depender de la codificación de la consola de
+   ! Windows. Todos miden menos de 80 caracteres y caben sin recortarse.
    integer, parameter :: largo_motivo = 80
 
 end module constantes
