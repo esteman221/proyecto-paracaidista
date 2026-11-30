@@ -7,9 +7,12 @@
 !   Probar el modelo físico y el paso de Runge-Kutta (src/fortran/modelo.f90):
 !     - calcular_derivadas con valores cuyo resultado se conoce exactamente;
 !     - paso_rk4 con h = 0, que no debe cambiar el estado;
-!     - paso_rk4 integrado con paso fijo desde el reposo hasta t = 10 s,
+!     - paso_rk4 integrado con paso fijo desde el reposo hasta t ≈ 10 s,
 !       frente a la solución analítica, con m = 130 kg y
-!       beta = 0 (caída libre), 1, 10, 100 y 600 kg/s;
+!       beta = 0 (caída libre), 1, 10, 100, 600 y 2000 kg/s. Con 2000 el
+!       paso queda limitado por 0.2 m / beta = 0.013 s (q = 0.2, el mayor
+!       que permite el diseño), y la integración llega a 769 * 0.013 =
+!       9.997 s;
 !     - el orden 4 del método: al dividir h entre 2, el error se divide
 !       entre 16.
 !
@@ -25,7 +28,7 @@
 !     término principal es g t e^(-lambda t) q⁴ / 120 en la velocidad y
 !     ese valor dividido entre lambda en la distancia (q = lambda h). Se
 !     admite el doble, porque el término siguiente es como mucho un 17 %.
-!     En t = 10 s es casi nulo con beta = 600 (lambda t ≈ 46); por eso
+!     En t ≈ 10 s es casi nulo con beta = 600 (lambda t ≈ 46); por eso
 !     también se compara el error máximo a lo largo de la integración, que
 !     ocurre cerca de lambda t = 1.
 !   - Redondeo: cada paso termina con una suma redondeada (media unidad de
@@ -49,15 +52,18 @@ program prueba_modelo
 
    ! Masa total del caso de estudio (80 + 50 kg), en kg.
    real(rk), parameter :: masa = 130.0_rk
-   ! Betas probados, en kg/s: caída libre, resistencias pequeñas y una
-   ! mayor que la del caso de estudio (unos 574 kg/s).
-   real(rk), parameter :: betas(5) = [0.0_rk, 1.0_rk, 10.0_rk, 100.0_rk, 600.0_rk]
+   ! Betas probados, en kg/s: caída libre, resistencias pequeñas, una
+   ! mayor que la del caso de estudio (unos 574 kg/s) y una con
+   ! beta > 10 m, que activa el límite h = 0.2 m / beta del paso.
+   real(rk), parameter :: betas(6) = [0.0_rk, 1.0_rk, 10.0_rk, 100.0_rk, 600.0_rk, 2000.0_rk]
    ! Betas en los que el error de truncamiento domina al de redondeo, de
    ! modo que el cociente de errores mide el orden del método. Con
    ! beta = 0 RK4 es exacto, y con 1 y 10 el truncamiento queda por
-   ! debajo del redondeo.
+   ! debajo del redondeo. Con 2000 (q = 0.2) el corrimiento del orden,
+   ! 0.6 q ≈ 0.12, supera la tolerancia de probar_orden_rk4.
    real(rk), parameter :: betas_orden(2) = [100.0_rk, 600.0_rk]
-   ! Tiempo final de la integración, en s (500 pasos de 0.02 s).
+   ! Tiempo final aproximado de la integración, en s: se dan
+   ! nint(10 / h) pasos (500 de 0.02 s, o 769 de 0.013 s con beta = 2000).
    real(rk), parameter :: tiempo_final = 10.0_rk
 
    type(configuracion_numerica) :: configuracion
@@ -218,8 +224,9 @@ contains
    ! probar_rk4_contra_analitica (§8, §9.3; modelo §9)
    !
    ! Propósito:
-   !   Integrar hasta t = 10 s con el paso del diseño y comparar con la
+   !   Integrar hasta t ≈ 10 s con el paso del diseño y comparar con la
    !   solución analítica el estado final y el mayor error del recorrido.
+   !   Los nombres de las pruebas muestran el tiempo final real.
    !
    ! Entradas:
    !   beta : constante de resistencia, en kg/s.
@@ -238,6 +245,8 @@ contains
       real(rk) :: t, v_exacta, x_exacta, redondeo_v, redondeo_x
       integer :: pasos
       character(len=24) :: etiqueta
+      ! Tiempo final escrito con tres decimales, para los nombres.
+      character(len=16) :: tiempo_texto
 
       pasos = nint(tiempo_final / h)
       call integrar_desde_reposo(beta, h, pasos, x, v, error_maximo_v, error_maximo_x, &
@@ -254,14 +263,15 @@ contains
       redondeo_x = real(pasos, rk) * spacing(x_exacta)
 
       write(etiqueta, '(A, I0)') 'rk4, beta = ', nint(beta)
+      write(tiempo_texto, '(F0.3)') t
 
-      call verificar_cercano(trim(etiqueta) // ': v(10 s)', v, v_exacta, &
+      call verificar_cercano(trim(etiqueta) // ': v(' // trim(tiempo_texto) // ' s)', v, v_exacta, &
                              2.0_rk * error_rk4_velocidad(t, masa, beta, h) + redondeo_v, fallos)
-      call verificar_cercano(trim(etiqueta) // ': x(10 s)', x, x_exacta, &
+      call verificar_cercano(trim(etiqueta) // ': x(' // trim(tiempo_texto) // ' s)', x, x_exacta, &
                              2.0_rk * error_rk4_distancia(t, masa, beta, h) + redondeo_x, fallos)
-      call verificar_cercano(trim(etiqueta) // ': error maximo de v en [0, 10] s', &
+      call verificar_cercano(trim(etiqueta) // ': error maximo de v en [0, ' // trim(tiempo_texto) // '] s', &
                              error_maximo_v, 0.0_rk, 2.0_rk * estimacion_maxima_v + redondeo_v, fallos)
-      call verificar_cercano(trim(etiqueta) // ': error maximo de x en [0, 10] s', &
+      call verificar_cercano(trim(etiqueta) // ': error maximo de x en [0, ' // trim(tiempo_texto) // '] s', &
                              error_maximo_x, 0.0_rk, 2.0_rk * estimacion_maxima_x + redondeo_x, fallos)
 
    end subroutine probar_rk4_contra_analitica

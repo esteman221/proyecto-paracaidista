@@ -390,6 +390,17 @@ Resultado: todas las pruebas pasaron.
 
 ## Versionamiento
 
+### v0.7.8 — Pruebas del paso limitado y de resultados no finitos
+
+- `prueba_modelo` integra también con beta = 2000 kg/s, cuyo paso queda
+  limitado por 0.2 m / beta (q = 0.2).
+- `prueba_simulacion` simula 1.5 cm con beta = 2000 kg/s: el impacto
+  ocurre con el error de RK4 todavía apreciable y detecta un paso mayor
+  que el del diseño.
+- Motivo "Resultado numerico no finito" en `simular_caida` y en
+  `refinar_impacto`, dentro de la bisección y en la evaluación final,
+  con la cantidad de llamadas a `paso_rk4`.
+
 ### v0.7.7 — Comparación numérica en la prueba del programa
 
 - `prueba_programa.sh` extrae con awk beta y la velocidad en km/h de la

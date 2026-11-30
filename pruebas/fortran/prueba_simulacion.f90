@@ -7,15 +7,18 @@
 !   Probar la simulación de una caída y la localización del impacto
 !   (src/fortran/simulacion.f90):
 !     - simular_caida con m = 130 kg y H = 1500 m para beta = 0, 1, 10, 100
-!       y 600 kg/s, y con H = 1 mm (impacto dentro del primer paso): éxito,
-!       distancia final igual a la altura, y tiempo y velocidad de impacto
-!       frente a la solución analítica;
+!       y 600 kg/s, con H = 1 mm (impacto dentro del primer paso) y con
+!       H = 1.5 cm y beta = 2000 kg/s (paso limitado por 0.2 m / beta e
+!       impacto en régimen transitorio): éxito, distancia final igual a la
+!       altura, y tiempo y velocidad de impacto frente a la solución
+!       analítica;
 !     - refinar_impacto llamado directamente desde un estado exacto
 !       anterior al suelo: dt entre 0 y h, distancia igual a la altura,
 !       tiempo adicional y velocidad frente a la analítica, y cantidad de
 !       evaluaciones de la bisección;
 !     - los caminos de error: refinamiento incompleto, intervalo que no se
-!       puede reducir, límite de pasos y paso temporal inválido.
+!       puede reducir, límite de pasos, paso temporal inválido y resultado
+!       numérico no finito.
 !
 ! Relación con el diseño (docs/disenno-algoritmo.md):
 !   - §9.2: parámetros numéricos (se usan los valores por defecto de
@@ -52,12 +55,22 @@ program prueba_simulacion
    real(rk), parameter :: masa = 130.0_rk
    ! Altura del caso de estudio, en m.
    real(rk), parameter :: altura = 1500.0_rk
-   ! Betas probados, en kg/s, los mismos de prueba_modelo.
+   ! Betas probados con H = 1500 m, en kg/s: los de prueba_modelo salvo
+   ! 2000, que con esa altura llega a la velocidad límite y no muestra el
+   ! error de RK4; se prueba con altura_transitoria.
    real(rk), parameter :: betas(5) = [0.0_rk, 1.0_rk, 10.0_rk, 100.0_rk, 600.0_rk]
    ! Altura menor que la que se recorre en el primer paso de caída libre
    ! (g h² / 2 ≈ 1.96 mm con h = 0.02 s): el impacto se refina desde el
    ! reposo, con x = 0.
    real(rk), parameter :: altura_primer_paso = 1.0e-3_rk
+   ! Caso con beta > 10 m: h = 0.2 m / beta = 0.013 s en lugar de 0.02 s
+   ! (q = 0.2). Con 1.5 cm el impacto llega en T ≈ 0.09 s, con
+   ! beta T / m ≈ 1.4, cuando el error de RK4 en v todavía es apreciable
+   ! (unos 6e-6 m/s). Si simular_caida usara un paso mayor que el del
+   ! diseño, ese error crecería con h⁴ y superaría la cota, calculada con
+   ! el paso del diseño.
+   real(rk), parameter :: beta_transitoria = 2000.0_rk
+   real(rk), parameter :: altura_transitoria = 0.015_rk
    ! Caso de refinar_impacto: beta y altura moderadas y un estado tomado de
    ! la solución exacta a 0.3 h del impacto.
    real(rk), parameter :: beta_refinamiento = 10.0_rk
@@ -77,12 +90,15 @@ program prueba_simulacion
    end do
    call probar_simular_caida('simular_caida, H = 1 mm, beta = 0', altura_primer_paso, 0.0_rk, &
                              configuracion, fallos)
+   call probar_simular_caida('simular_caida, H = 1.5 cm, beta = 2000', altura_transitoria, &
+                             beta_transitoria, configuracion, fallos)
 
    call probar_refinar_impacto(configuracion, fallos)
    call probar_refinamiento_incompleto(configuracion, fallos)
    call probar_intervalo_irreducible(configuracion, fallos)
    call probar_limite_pasos(configuracion, fallos)
    call probar_paso_invalido(configuracion, fallos)
+   call probar_resultado_no_finito(configuracion, fallos)
 
    ! Única salida del programa: código distinto de 0 si algo falló.
    if (fallos > 0) error stop 1
@@ -358,5 +374,74 @@ contains
                             int(resultado%pasos_rk4), 0, fallos)
 
    end subroutine probar_paso_invalido
+
+   ! --------------------------------------------------------------------------
+   ! probar_resultado_no_finito (§9.6, §9.7)
+   !
+   ! Propósito:
+   !   Llegar al motivo "Resultado numerico no finito" con entradas finitas:
+   !   con m = 1e-10 kg y beta = 1e300 kg/s, beta / m = 1e310 desborda a
+   !   infinito y, desde el reposo, (beta / m) * 0 da NaN en la primera
+   !   evaluación de calcular_derivadas.
+   !     - simular_caida: h = min(0.02, 0.2 m / beta) = 2e-311 s, un real
+   !       subnormal, positivo y finito, así que el paso es válido y el
+   !       primer paso RK4 ya no es finito: una sola llamada a paso_rk4.
+   !     - refinar_impacto con la tolerancia de 1e-8 s: el chequeo dentro de
+   !       la bisección detiene todo en la primera evaluación. El contador
+   !       (1 evaluación) distingue este chequeo del final, que daría el
+   !       mismo motivo tras 22 evaluaciones si faltara el primero.
+   !     - refinar_impacto con una tolerancia de 1 s, mayor que h: no hay
+   !       bisección y el único chequeo posible es el de la evaluación final
+   !       en dt = h / 2.
+   !   Supone aritmética IEEE con subnormales (ver ejecutar_pruebas.sh).
+   !
+   ! Entradas y salidas:
+   !   configuracion : parámetros por defecto.
+   !   fallos        : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_resultado_no_finito(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      ! Datos que desbordan beta / masa, en kg y kg/s.
+      real(rk), parameter :: masa_minima = 1.0e-10_rk
+      real(rk), parameter :: beta_enorme = 1.0e300_rk
+      ! Altura del caso de refinar_impacto, en m, y tolerancia mayor que h,
+      ! en s.
+      real(rk), parameter :: altura_no_finita = 1.0_rk
+      real(rk), parameter :: tolerancia_amplia = 1.0_rk
+
+      type(resultado_caida) :: resultado
+      type(resultado_impacto) :: impacto
+      real(rk) :: h
+
+      resultado = simular_caida(masa_minima, altura, beta_enorme, configuracion)
+      call verificar_verdadero('simular_caida, beta / m desborda: sin exito', &
+                               .not. resultado%exito, fallos)
+      call verificar_texto('simular_caida, beta / m desborda: motivo', resultado%motivo, &
+                           'Resultado numerico no finito', fallos)
+      call verificar_entero('simular_caida, beta / m desborda: pasos de paso_rk4', &
+                            int(resultado%pasos_rk4), 1, fallos)
+
+      h = configuracion%paso_maximo
+      impacto = refinar_impacto(0.0_rk, 0.0_rk, masa_minima, beta_enorme, altura_no_finita, h, &
+                                configuracion%tolerancia_tiempo, configuracion%max_refinamientos)
+      call verificar_verdadero('refinar_impacto, beta / m desborda: sin exito', &
+                               .not. impacto%exito, fallos)
+      call verificar_texto('refinar_impacto, beta / m desborda: motivo', impacto%motivo, &
+                           'Resultado numerico no finito', fallos)
+      call verificar_entero('refinar_impacto, beta / m desborda: evaluaciones', &
+                            impacto%evaluaciones_rk4, 1, fallos)
+
+      impacto = refinar_impacto(0.0_rk, 0.0_rk, masa_minima, beta_enorme, altura_no_finita, h, &
+                                tolerancia_amplia, configuracion%max_refinamientos)
+      call verificar_verdadero('refinar_impacto, sin biseccion, no finito: sin exito', &
+                               .not. impacto%exito, fallos)
+      call verificar_texto('refinar_impacto, sin biseccion, no finito: motivo', impacto%motivo, &
+                           'Resultado numerico no finito', fallos)
+      call verificar_entero('refinar_impacto, sin biseccion, no finito: evaluaciones', &
+                            impacto%evaluaciones_rk4, 1, fallos)
+
+   end subroutine probar_resultado_no_finito
 
 end program prueba_simulacion
