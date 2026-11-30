@@ -420,6 +420,17 @@ decimales, por eso su diferencia es la del valor impreso.
 
 ## Versionamiento
 
+### v0.8.2 — Resultados de latencia en Fortran
+
+- `investigacion/resultados/`: `fortran-latencia.md`,
+  `fortran-latencia.csv` y las salidas del demo, generados con
+  `medir.sh 100`.
+- 100 repeticiones por versión: con 30, el promedio de `-O2` cambió
+  cerca de un 10 % entre dos ejecuciones.
+- Beta de 573.885155 kg/s, con 25 simulaciones y 837049 pasos RK4 por
+  búsqueda, idéntico con `-O0` y con `-O2`.
+- Latencia promedio de 29.87 ms con `-O0` y de 19.14 ms con `-O2`.
+
 ### v0.8.1 — Script de medición de la latencia en Fortran
 
 - `investigacion/demos/fortran/medir.sh`: comprueba que el demo compile
