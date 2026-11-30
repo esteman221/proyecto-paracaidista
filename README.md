@@ -390,6 +390,16 @@ Resultado: todas las pruebas pasaron.
 
 ## Versionamiento
 
+### v0.7.10 — Prueba de las constantes del enunciado
+
+- Programa `pruebas/fortran/prueba_constantes.f90`.
+- Compara `gravedad`, `factor_kmh`, la velocidad objetivo (8 km/h,
+  8 / 3.6 y 20 / 9 m/s) y `tiempo_referencia` con los datos del
+  enunciado escritos en la prueba.
+- Compara los valores por defecto de `configuracion_numerica()` con las
+  tablas de §9.2 y §10.2 del diseño, porque las demás pruebas los toman
+  del código.
+
 ### v0.7.9 — Pruebas de los motivos restantes de búsqueda y refinamiento
 
 - `buscar_beta`: "Limite superior invalido" con masa 1e308, "Revisar
