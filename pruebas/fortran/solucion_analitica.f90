@@ -40,6 +40,7 @@ module solucion_analitica
    public :: paso_disenno
    public :: error_rk4_velocidad
    public :: error_rk4_distancia
+   public :: redondeo_velocidad
    public :: cotas_impacto
 
    ! Por debajo de este valor de z, las fracciones de la solución se
@@ -348,6 +349,55 @@ contains
    end function error_rk4_distancia
 
    ! --------------------------------------------------------------------------
+   ! redondeo_velocidad
+   !
+   ! Propósito:
+   !   Acotar el error de redondeo acumulado en la velocidad tras integrar
+   !   con paso fijo desde el reposo. Cada paso redondea a lo sumo una
+   !   unidad de spacing(v) (media en la suma final y otro tanto en el
+   !   incremento). Un error ya cometido se propaga como una perturbación
+   !   de w = v - v_lim, que RK4 multiplica por R(q) en cada paso siguiente,
+   !   así que el acumulado tras n pasos es como mucho
+   !     spacing(v) (1 + R + ... + R^(n-1)) <= spacing(v) min(n, 1 / (1 - R)).
+   !   Con beta = 0, R = 1 y queda n spacing(v); con beta > 0 los errores
+   !   viejos se amortiguan y el acumulado se estabiliza en unas 1 / q
+   !   unidades (unas 11 con beta = 600 y h = 0.02 s).
+   !   1 - R = q (1 - q/2 + q²/6 - q³/24) se calcula en esa forma para no
+   !   restar números casi iguales.
+   !
+   ! Entradas:
+   !   pasos     : cantidad de pasos de la integración.
+   !   masa      : masa total, en kg (> 0).
+   !   beta      : constante de resistencia, en kg/s (>= 0).
+   !   h         : paso temporal, en s (> 0).
+   !   velocidad : mayor velocidad de la integración, en m/s (la final,
+   !               porque v crece desde el reposo).
+   !
+   ! Salida:
+   !   redondeo : cota del error de redondeo de v, en m/s.
+   ! --------------------------------------------------------------------------
+   pure function redondeo_velocidad(pasos, masa, beta, h, velocidad) result(redondeo)
+      integer(int64), intent(in) :: pasos
+      real(rk), intent(in) :: masa
+      real(rk), intent(in) :: beta
+      real(rk), intent(in) :: h
+      real(rk), intent(in) :: velocidad
+      real(rk) :: redondeo
+
+      ! Cantidad efectiva de unidades de spacing acumuladas.
+      real(rk) :: unidades, q
+
+      unidades = real(pasos, rk)
+      if (beta > 0.0_rk) then
+         q = beta * h / masa
+         unidades = min(unidades, 1.0_rk / (q * (1.0_rk - q / 2.0_rk + q**2 / 6.0_rk - q**3 / 24.0_rk)))
+      end if
+
+      redondeo = unidades * spacing(velocidad)
+
+   end function redondeo_velocidad
+
+   ! --------------------------------------------------------------------------
    ! cotas_impacto
    !
    ! Propósito:
@@ -371,14 +421,15 @@ contains
    !      - la distancia también suma un incremento casi constante cuando v
    !        está cerca de v_lim: media unidad de spacing(H) por paso, que
    !        mueve el cruce en spacing(H) / (2 v);
-   !      - la velocidad: una unidad de spacing(v) por paso.
+   !      - la velocidad: ver redondeo_velocidad.
    !   La velocidad hereda además el error del tiempo a través de la
    !   aceleración en el impacto, a = g e^(-lambda T).
    !
-   !   Son cotas de peor caso (los redondeos se suman sin cancelación); en
-   !   las ejecuciones el error observado queda entre 1/3 y 9/10 de la
-   !   cota, según el caso. Para la distancia, la cota es exactamente la
-   !   del punto 1 y por eso el error observado se le acerca.
+   !   Son cotas de peor caso: los redondeos se suman sin cancelación y el
+   !   punto medio se supone en el extremo de lo posible. La localización
+   !   suele dominar; su cota es justa y el error observado llega a un 90 %
+   !   de ella (con H = 1 mm, donde el cruce queda cerca del borde del
+   !   intervalo final).
    !
    ! Entradas:
    !   masa, beta, altura : datos de la simulación (kg, kg/s, m).
@@ -423,7 +474,7 @@ contains
 
       cota_velocidad = aceleracion * cota_tiempo &
                        + 2.0_rk * error_rk4_velocidad(tiempo, masa, beta, h) &
-                       + n * spacing(velocidad)
+                       + redondeo_velocidad(pasos, masa, beta, h, velocidad)
 
    end subroutine cotas_impacto
 

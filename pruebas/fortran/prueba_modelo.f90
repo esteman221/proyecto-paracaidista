@@ -30,17 +30,20 @@
 !     ocurre cerca de lambda t = 1.
 !   - Redondeo: cada paso termina con una suma redondeada (media unidad de
 !     spacing del valor) y el incremento aporta otro tanto como mucho; se
-!     admite una unidad de spacing por paso. Con beta = 0, RK4 es exacto
-!     para aceleración constante y solo queda este término.
+!     admite una unidad de spacing por paso. En la velocidad, con beta > 0,
+!     RK4 amortigua los errores ya cometidos y el acumulado no pasa de unas
+!     1 / q unidades (ver redondeo_velocidad). Con beta = 0, RK4 es exacto
+!     para aceleración constante y solo queda el redondeo.
 !   - Cálculos exactos de calcular_derivadas: tolerancia 0, explicada en
 !     cada caso.
 ! =============================================================================
 program prueba_modelo
+   use, intrinsic :: iso_fortran_env, only: int64
    use constantes, only: rk, gravedad
    use tipos, only: configuracion_numerica
    use modelo, only: calcular_derivadas, paso_rk4
    use solucion_analitica, only: velocidad_analitica, distancia_analitica, paso_disenno, &
-                                 error_rk4_velocidad, error_rk4_distancia
+                                 error_rk4_velocidad, error_rk4_distancia, redondeo_velocidad
    use aserciones, only: verificar_cercano
    implicit none
 
@@ -244,9 +247,10 @@ contains
       v_exacta = velocidad_analitica(t, masa, beta)
       x_exacta = distancia_analitica(t, masa, beta)
 
-      ! Una unidad de spacing por paso; v y x crecen con el tiempo, así que
-      ! el valor final acota el de todos los pasos.
-      redondeo_v = real(pasos, rk) * spacing(v_exacta)
+      ! Una unidad de spacing por paso (en v, amortiguada por RK4); v y x
+      ! crecen con el tiempo, así que el valor final acota el de todos los
+      ! pasos.
+      redondeo_v = redondeo_velocidad(int(pasos, int64), masa, beta, h, v_exacta)
       redondeo_x = real(pasos, rk) * spacing(x_exacta)
 
       write(etiqueta, '(A, I0)') 'rk4, beta = ', nint(beta)

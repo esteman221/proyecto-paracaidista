@@ -1,0 +1,362 @@
+! =============================================================================
+! Archivo : prueba_simulacion.f90
+! Proyecto: Simulación de caída amortiguada (pruebas de la implementación en
+!           Fortran 2008)
+!
+! Propósito:
+!   Probar la simulación de una caída y la localización del impacto
+!   (src/fortran/simulacion.f90):
+!     - simular_caida con m = 130 kg y H = 1500 m para beta = 0, 1, 10, 100
+!       y 600 kg/s, y con H = 1 mm (impacto dentro del primer paso): éxito,
+!       distancia final igual a la altura, y tiempo y velocidad de impacto
+!       frente a la solución analítica;
+!     - refinar_impacto llamado directamente desde un estado exacto
+!       anterior al suelo: dt entre 0 y h, distancia igual a la altura,
+!       tiempo adicional y velocidad frente a la analítica, y cantidad de
+!       evaluaciones de la bisección;
+!     - los caminos de error: refinamiento incompleto, intervalo que no se
+!       puede reducir, límite de pasos y paso temporal inválido.
+!
+! Relación con el diseño (docs/disenno-algoritmo.md):
+!   - §9.2: parámetros numéricos (se usan los valores por defecto de
+!     configuracion_numerica(), salvo en los caminos de error).
+!   - §9.5 y §9.6: simular_caida y sus motivos.
+!   - §9.7: refinar_impacto; "La distancia final será una aproximación a la
+!     altura. La precisión completa también depende del error acumulado
+!     por los pasos RK4 anteriores."
+!
+! Tolerancias (ver cotas_impacto en solucion_analitica.f90):
+!   - |x - H| <= v tolerancia_tiempo / 2 + 4 spacing(H): el punto medio del
+!     intervalo final (de ancho <= 1e-8 s) dista del cruce a lo sumo
+!     5e-9 s, que a la velocidad de impacto v son v * 5e-9 m.
+!   - |t - T| <= 5e-9 s más el desplazamiento del cruce por el error de
+!     RK4 en x (O(h⁴); el doble de su estimación) y el redondeo acumulado
+!     al sumar h al tiempo y los incrementos a la distancia (media unidad de
+!     spacing por paso). Con beta = 600 este redondeo llega a unos 4e-9 s.
+!   - |v - v(T)| <= |a(T)| |t - T| + error de RK4 en v + redondeo de v,
+!     con a(T) = g e^(-beta T / m). El redondeo es una unidad de spacing(v)
+!     por paso, que RK4 amortigua con beta > 0 (ver redondeo_velocidad).
+! =============================================================================
+program prueba_simulacion
+   use, intrinsic :: iso_fortran_env, only: int64
+   use constantes, only: rk
+   use tipos, only: configuracion_numerica, resultado_caida, resultado_impacto
+   use modelo, only: paso_rk4
+   use simulacion, only: simular_caida, refinar_impacto
+   use solucion_analitica, only: velocidad_analitica, distancia_analitica, &
+                                 tiempo_impacto_analitico, paso_disenno, cotas_impacto
+   use aserciones, only: verificar_cercano, verificar_verdadero, verificar_texto, verificar_entero
+   implicit none
+
+   ! Masa total del caso de estudio (80 + 50 kg), en kg.
+   real(rk), parameter :: masa = 130.0_rk
+   ! Altura del caso de estudio, en m.
+   real(rk), parameter :: altura = 1500.0_rk
+   ! Betas probados, en kg/s, los mismos de prueba_modelo.
+   real(rk), parameter :: betas(5) = [0.0_rk, 1.0_rk, 10.0_rk, 100.0_rk, 600.0_rk]
+   ! Altura menor que la que se recorre en el primer paso de caída libre
+   ! (g h² / 2 ≈ 1.96 mm con h = 0.02 s): el impacto se refina desde el
+   ! reposo, con x = 0.
+   real(rk), parameter :: altura_primer_paso = 1.0e-3_rk
+   ! Caso de refinar_impacto: beta y altura moderadas y un estado tomado de
+   ! la solución exacta a 0.3 h del impacto.
+   real(rk), parameter :: beta_refinamiento = 10.0_rk
+   real(rk), parameter :: altura_refinamiento = 100.0_rk
+   real(rk), parameter :: fraccion_previa = 0.3_rk
+
+   type(configuracion_numerica) :: configuracion
+   character(len=40) :: etiqueta
+   integer :: fallos, i
+
+   fallos = 0
+   configuracion = configuracion_numerica()
+
+   do i = 1, size(betas)
+      write(etiqueta, '(A, I0)') 'simular_caida, beta = ', nint(betas(i))
+      call probar_simular_caida(trim(etiqueta), altura, betas(i), configuracion, fallos)
+   end do
+   call probar_simular_caida('simular_caida, H = 1 mm, beta = 0', altura_primer_paso, 0.0_rk, &
+                             configuracion, fallos)
+
+   call probar_refinar_impacto(configuracion, fallos)
+   call probar_refinamiento_incompleto(configuracion, fallos)
+   call probar_intervalo_irreducible(configuracion, fallos)
+   call probar_limite_pasos(configuracion, fallos)
+   call probar_paso_invalido(configuracion, fallos)
+
+   ! Única salida del programa: código distinto de 0 si algo falló.
+   if (fallos > 0) error stop 1
+
+contains
+
+   ! --------------------------------------------------------------------------
+   ! probar_simular_caida (§9.6)
+   !
+   ! Propósito:
+   !   Simular una caída y comparar el impacto con el exacto. Primero se
+   !   comprueba el propio oráculo: que x(T) = H con el T analítico.
+   !
+   ! Entradas:
+   !   etiqueta      : prefijo de los nombres de las pruebas.
+   !   altura_caida  : altura del salto, en m.
+   !   beta          : constante de resistencia, en kg/s.
+   !   configuracion : parámetros numéricos.
+   !
+   ! Entradas y salidas:
+   !   fallos : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_simular_caida(etiqueta, altura_caida, beta, configuracion, fallos)
+      character(len=*), intent(in) :: etiqueta
+      real(rk), intent(in) :: altura_caida
+      real(rk), intent(in) :: beta
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      type(resultado_caida) :: resultado
+      real(rk) :: tiempo, cota_tiempo, cota_distancia, cota_velocidad
+
+      resultado = simular_caida(masa, altura_caida, beta, configuracion)
+      tiempo = tiempo_impacto_analitico(masa, beta, altura_caida)
+      call cotas_impacto(masa, beta, altura_caida, paso_disenno(masa, beta, configuracion), &
+                         resultado%pasos_rk4, configuracion%tolerancia_tiempo, &
+                         cota_tiempo, cota_distancia, cota_velocidad)
+
+      ! Newton resuelve x(T) = H hasta el redondeo de x: unas pocas
+      ! unidades de spacing(H).
+      call verificar_cercano(etiqueta // ': oraculo x(T) = H', &
+                             distancia_analitica(tiempo, masa, beta), altura_caida, &
+                             4.0_rk * spacing(altura_caida), fallos)
+
+      call verificar_verdadero(etiqueta // ': exito', resultado%exito, fallos)
+      call verificar_texto(etiqueta // ': motivo', resultado%motivo, 'Impacto localizado', fallos)
+      call verificar_cercano(etiqueta // ': x = H', resultado%x, altura_caida, cota_distancia, fallos)
+      call verificar_cercano(etiqueta // ': t frente a la analitica', resultado%t, tiempo, &
+                             cota_tiempo, fallos)
+      call verificar_cercano(etiqueta // ': v frente a la analitica', resultado%v, &
+                             velocidad_analitica(tiempo, masa, beta), cota_velocidad, fallos)
+
+   end subroutine probar_simular_caida
+
+   ! --------------------------------------------------------------------------
+   ! estado_previo_al_impacto
+   !
+   ! Propósito:
+   !   Preparar el estado exacto a fraccion_previa * h del impacto del caso
+   !   de refinar_impacto, y el tiempo adicional exacto hasta el suelo.
+   !
+   ! Entradas:
+   !   h : paso temporal, en s.
+   !
+   ! Salidas:
+   !   x, v         : estado exacto antes del impacto, en m y m/s.
+   !   dt_exacto    : tiempo exacto desde ese estado hasta el suelo, en s.
+   !   tiempo       : instante exacto del impacto, en s.
+   ! --------------------------------------------------------------------------
+   pure subroutine estado_previo_al_impacto(h, x, v, dt_exacto, tiempo)
+      real(rk), intent(in) :: h
+      real(rk), intent(out) :: x
+      real(rk), intent(out) :: v
+      real(rk), intent(out) :: dt_exacto
+      real(rk), intent(out) :: tiempo
+
+      real(rk) :: tiempo_previo
+
+      tiempo = tiempo_impacto_analitico(masa, beta_refinamiento, altura_refinamiento)
+      tiempo_previo = tiempo - fraccion_previa * h
+      dt_exacto = tiempo - tiempo_previo
+      x = distancia_analitica(tiempo_previo, masa, beta_refinamiento)
+      v = velocidad_analitica(tiempo_previo, masa, beta_refinamiento)
+
+   end subroutine estado_previo_al_impacto
+
+   ! --------------------------------------------------------------------------
+   ! probar_refinar_impacto (§9.7)
+   !
+   ! Propósito:
+   !   Llamar a refinar_impacto desde un estado exacto anterior al suelo y
+   !   comprobar el resultado. Las cotas son las de cotas_impacto con las
+   !   evaluaciones del refinamiento como pasos: aquí no hay error acumulado
+   !   de pasos anteriores, así que sus términos de truncamiento y de
+   !   redondeo acumulado sobran (suman menos de 1e-12 s) y la cota sigue
+   !   siendo válida.
+   !
+   ! Cantidad de evaluaciones:
+   !   La bisección divide el ancho h entre 2 hasta que no supera la
+   !   tolerancia: k = techo(log2(h / tolerancia)) iteraciones (21 con
+   !   h = 0.02 s y 1e-8 s, porque 0.02 / 2^21 ≈ 9.5e-9 s), más la
+   !   evaluación final en el punto medio.
+   !
+   ! Entradas:
+   !   configuracion : parámetros numéricos por defecto.
+   !
+   ! Entradas y salidas:
+   !   fallos : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_refinar_impacto(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      type(resultado_impacto) :: impacto
+      real(rk) :: h, x, v, dt_exacto, tiempo, x_paso, v_paso
+      real(rk) :: cota_tiempo, cota_distancia, cota_velocidad
+      integer :: evaluaciones_esperadas
+
+      h = paso_disenno(masa, beta_refinamiento, configuracion)
+      call estado_previo_al_impacto(h, x, v, dt_exacto, tiempo)
+
+      ! Precondiciones de §9.7: x < H y un paso de duración h alcanza H.
+      call paso_rk4(x, v, masa, beta_refinamiento, h, x_paso, v_paso)
+      call verificar_verdadero('refinar_impacto: precondicion x < H <= x tras un paso h', &
+                               x < altura_refinamiento .and. x_paso >= altura_refinamiento, fallos)
+
+      impacto = refinar_impacto(x, v, masa, beta_refinamiento, altura_refinamiento, h, &
+                                configuracion%tolerancia_tiempo, configuracion%max_refinamientos)
+
+      evaluaciones_esperadas = ceiling(log(h / configuracion%tolerancia_tiempo) / log(2.0_rk)) + 1
+      call cotas_impacto(masa, beta_refinamiento, altura_refinamiento, h, &
+                         int(impacto%evaluaciones_rk4, int64), configuracion%tolerancia_tiempo, &
+                         cota_tiempo, cota_distancia, cota_velocidad)
+
+      call verificar_verdadero('refinar_impacto: exito', impacto%exito, fallos)
+      call verificar_texto('refinar_impacto: motivo', impacto%motivo, 'Impacto localizado', fallos)
+      call verificar_verdadero('refinar_impacto: 0 <= dt <= h', &
+                               impacto%dt >= 0.0_rk .and. impacto%dt <= h, fallos)
+      call verificar_cercano('refinar_impacto: distancia = H', impacto%distancia, &
+                             altura_refinamiento, cota_distancia, fallos)
+      call verificar_cercano('refinar_impacto: dt frente a la analitica', impacto%dt, dt_exacto, &
+                             cota_tiempo, fallos)
+      call verificar_cercano('refinar_impacto: v frente a la analitica', impacto%velocidad, &
+                             velocidad_analitica(tiempo, masa, beta_refinamiento), cota_velocidad, fallos)
+      call verificar_entero('refinar_impacto: evaluaciones de paso_rk4', impacto%evaluaciones_rk4, &
+                            evaluaciones_esperadas, fallos)
+
+   end subroutine probar_refinar_impacto
+
+   ! --------------------------------------------------------------------------
+   ! probar_refinamiento_incompleto (§9.7)
+   !
+   ! Propósito:
+   !   Con max_refinamientos = 5 el intervalo queda en h / 32 = 6.25e-4 s,
+   !   mayor que la tolerancia: no hay éxito y el motivo es el inicial.
+   !
+   ! Entradas y salidas:
+   !   configuracion : parámetros por defecto (se usa una copia modificada).
+   !   fallos        : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_refinamiento_incompleto(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      type(resultado_impacto) :: impacto
+      real(rk) :: h, x, v, dt_exacto, tiempo
+
+      h = paso_disenno(masa, beta_refinamiento, configuracion)
+      call estado_previo_al_impacto(h, x, v, dt_exacto, tiempo)
+
+      impacto = refinar_impacto(x, v, masa, beta_refinamiento, altura_refinamiento, h, &
+                                configuracion%tolerancia_tiempo, 5)
+
+      call verificar_verdadero('refinar_impacto, 5 refinamientos: sin exito', &
+                               .not. impacto%exito, fallos)
+      call verificar_texto('refinar_impacto, 5 refinamientos: motivo', impacto%motivo, &
+                           'Refinamiento incompleto', fallos)
+
+   end subroutine probar_refinamiento_incompleto
+
+   ! --------------------------------------------------------------------------
+   ! probar_intervalo_irreducible (§9.7)
+   !
+   ! Propósito:
+   !   Con una tolerancia de 1e-300 s, menor que la separación entre reales
+   !   cercanos al cruce (spacing(0.006) ≈ 9e-19 s), la bisección llega a
+   !   un intervalo cuyo punto medio coincide con un extremo. Ocurre tras
+   !   unas 55 iteraciones, antes del máximo de 80.
+   !
+   ! Entradas y salidas:
+   !   configuracion : parámetros por defecto.
+   !   fallos        : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_intervalo_irreducible(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      type(resultado_impacto) :: impacto
+      real(rk) :: h, x, v, dt_exacto, tiempo
+
+      h = paso_disenno(masa, beta_refinamiento, configuracion)
+      call estado_previo_al_impacto(h, x, v, dt_exacto, tiempo)
+
+      impacto = refinar_impacto(x, v, masa, beta_refinamiento, altura_refinamiento, h, &
+                                1.0e-300_rk, configuracion%max_refinamientos)
+
+      call verificar_verdadero('refinar_impacto, tolerancia 1e-300 s: sin exito', &
+                               .not. impacto%exito, fallos)
+      call verificar_texto('refinar_impacto, tolerancia 1e-300 s: motivo', impacto%motivo, &
+                           'No se puede reducir mas el intervalo', fallos)
+
+   end subroutine probar_intervalo_irreducible
+
+   ! --------------------------------------------------------------------------
+   ! probar_limite_pasos (§9.6)
+   !
+   ! Propósito:
+   !   Con max_pasos = 10 (0.2 s de caída) no se llega a 1500 m: la
+   !   simulación se detiene sin éxito y con el motivo inicial, tras
+   !   exactamente 10 pasos.
+   !
+   ! Entradas y salidas:
+   !   configuracion : parámetros por defecto (se usa una copia modificada).
+   !   fallos        : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_limite_pasos(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      type(configuracion_numerica) :: limitada
+      type(resultado_caida) :: resultado
+
+      limitada = configuracion
+      limitada%max_pasos = 10_int64
+      resultado = simular_caida(masa, altura, 0.0_rk, limitada)
+
+      call verificar_verdadero('simular_caida, max_pasos = 10: sin exito', &
+                               .not. resultado%exito, fallos)
+      call verificar_texto('simular_caida, max_pasos = 10: motivo', resultado%motivo, &
+                           'Limite de pasos alcanzado', fallos)
+      call verificar_entero('simular_caida, max_pasos = 10: pasos de paso_rk4', &
+                            int(resultado%pasos_rk4), 10, fallos)
+
+   end subroutine probar_limite_pasos
+
+   ! --------------------------------------------------------------------------
+   ! probar_paso_invalido (§9.6)
+   !
+   ! Propósito:
+   !   Con paso_maximo = 0, h = min(0, 0.2 m / beta) = 0: la simulación no
+   !   avanza ningún paso y termina con "Paso temporal invalido".
+   !
+   ! Entradas y salidas:
+   !   configuracion : parámetros por defecto (se usa una copia modificada).
+   !   fallos        : contador de fallas del programa.
+   ! --------------------------------------------------------------------------
+   subroutine probar_paso_invalido(configuracion, fallos)
+      type(configuracion_numerica), intent(in) :: configuracion
+      integer, intent(inout) :: fallos
+
+      type(configuracion_numerica) :: sin_paso
+      type(resultado_caida) :: resultado
+
+      sin_paso = configuracion
+      sin_paso%paso_maximo = 0.0_rk
+      resultado = simular_caida(masa, altura, beta_refinamiento, sin_paso)
+
+      call verificar_verdadero('simular_caida, paso_maximo = 0: sin exito', &
+                               .not. resultado%exito, fallos)
+      call verificar_texto('simular_caida, paso_maximo = 0: motivo', resultado%motivo, &
+                           'Paso temporal invalido', fallos)
+      call verificar_entero('simular_caida, paso_maximo = 0: pasos de paso_rk4', &
+                            int(resultado%pasos_rk4), 0, fallos)
+
+   end subroutine probar_paso_invalido
+
+end program prueba_simulacion

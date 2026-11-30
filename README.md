@@ -291,6 +291,17 @@ El ejecutable queda más grande, pero no depende de esas DLL.
 
 ## Versionamiento
 
+### v0.7.2 — Pruebas de simular_caida y refinar_impacto
+
+- Programa `pruebas/fortran/prueba_simulacion.f90`.
+- `simular_caida` con beta = 0, 1, 10, 100 y 600 kg/s y con un impacto
+  dentro del primer paso: éxito, distancia final igual a la altura, y
+  tiempo y velocidad frente a la solución analítica.
+- `refinar_impacto` desde un estado exacto anterior al suelo y sus
+  caminos de error; límite de pasos y paso inválido en `simular_caida`.
+- Cota de redondeo de la velocidad que tiene en cuenta el amortiguamiento
+  de RK4, también en `prueba_modelo`.
+
 ### v0.7.1 — Pruebas de RK4 contra la solución analítica
 
 - Programa `pruebas/fortran/prueba_modelo.f90`.
