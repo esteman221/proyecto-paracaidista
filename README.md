@@ -38,6 +38,14 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.6 — Función buscar_beta en Fortran
+
+- Archivo `src/fortran/busqueda.f90` con la función pura `buscar_beta`.
+- Comprobación de viabilidad con la velocidad de caída libre y caso
+  sin resistencia.
+- Expansión del límite superior por duplicación y bisección sobre beta
+  hasta la tolerancia de velocidad.
+
 ### v0.6.5 — Función simular_caida en Fortran
 
 - Función pura `simular_caida` en `src/fortran/simulacion.f90`.
