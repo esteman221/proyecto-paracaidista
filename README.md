@@ -38,6 +38,14 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.6.4 — Función refinar_impacto en Fortran
+
+- Archivo `src/fortran/simulacion.f90` con la función pura
+  `refinar_impacto`.
+- Bisección del tiempo adicional dentro del último paso, siempre desde
+  el estado anterior al impacto.
+- Detección de intervalo no reducible y de resultados no finitos.
+
 ### v0.6.3 — Función paso_rk4 en Fortran
 
 - Subrutina pura `paso_rk4` en `src/fortran/modelo.f90`.
