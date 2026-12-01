@@ -1,6 +1,6 @@
 # Respuesta a la pregunta de investigación
 
-> Pendiente: resultados de C y Pascal.
+> Pendiente: resultados de C y Pascal y la comparación entre lenguajes.
 
 ## 1. Valor de beta encontrado
 
@@ -10,18 +10,23 @@
 | Tiempo de llegada | 675.226708 s |
 | Velocidad de llegada | 2.222222 m/s (7.999998 km/h) |
 
-Valores obtenidos con la versión en Fortran (`demos/fortran/`, detalle en `resultados/fortran-latencia.md`).
+Valores obtenidos con la versión en Fortran (`demos/fortran/`, detalle en
+`resultados/fortran-latencia.md`).
 
 ## 2. Verificación con la solución analítica
 
 | Dato | Numérico | Analítico | Diferencia |
 |---|---:|---:|---:|
-| Beta (kg/s) | 573.885154724 | 573.885000000 | 1.55e-4 |
-| Tiempo de llegada (s) | 675.226708140 | 675.226708145 | -4.85e-9 |
-| Velocidad de llegada (m/s) | 2.22222162309297 | 2.22222162309298 | -2.2e-15 |
+| Beta (kg/s) | 573.8851547241211 | 573.885 | 1.55e-4 |
+| Tiempo de llegada (s) | 675.226708140049 | 675.226708144894 | -4.85e-9 |
+| Velocidad de llegada (m/s) | 2.2222216230929734 | 2.2222216230929759 | -2.5e-15 |
 
-Los valores numéricos son los de Fortran. Los analíticos salen de §9 de
-`docs/modelo-matematico.md`, evaluados en doble precisión:
+Diferencia = numérico − analítico. Los valores numéricos son los de
+Fortran; el β numérico es exactamente 573.88515472412109375 kg/s, su
+valor binario en doble precisión. Los analíticos salen de §9 de
+`docs/modelo-matematico.md`, con g = 9.81 m/s², evaluados en precisión
+extendida (aritmética decimal de 60 dígitos) a partir de los valores
+binarios exactos de los resultados:
 
 - **Beta:** con el beta encontrado, βT/m ≈ 2981 y e^(−βT/m) es 0 en
   doble precisión, así que la velocidad de llegada es la velocidad
@@ -43,13 +48,18 @@ Causa de cada diferencia:
   quedó 5.99e-7 m/s por debajo del objetivo, que corresponde a los
   1.55e-4 kg/s de la tabla.
 - **Tiempo:** la localización del impacto termina con un intervalo de
-  1e-8 s y devuelve su punto medio, a lo sumo a 5e-9 s del cruce; se
-  suma el redondeo de acumular unos 33 760 pasos de 0.02 s (675.23 / 0.02).
-  El error de truncamiento de RK4 ya no aporta en el impacto, porque
-  decae como e^(−βt/m), que en T es 0.
-- **Velocidad:** su error de RK4 también decae como e^(−βt/m). Solo
-  queda el redondeo acumulado: 2.2e-15 m/s son 5 unidades de la
-  separación entre reales de doble precisión cerca de 2.22 (4.4e-16).
+  1e-8 s y devuelve su punto medio, a lo sumo a 5e-9 s del cruce; aquí
+  aporta -4.18e-9 s. El resto es redondeo en los 33 761 pasos completos
+  de 0.02 s: -0.32e-9 s de la suma de t y -0.35e-9 s de la suma de x.
+  El error de truncamiento de RK4 no aporta: como la EDO es lineal, el
+  de v es proporcional a e^(−βt/m) y el de x es el de v dividido entre
+  β/m, así que en T ambos son 0.
+- **Velocidad:** no es redondeo acumulado, sino estancamiento. Cada paso
+  acerca v a m g / β en unas 0.085 veces la distancia que falta
+  (1 − R(q), con q = h β / m ≈ 0.088). Desde t ≈ 7.8 s (paso 388), esa
+  corrección es menor que media separación entre reales cerca de 2.22
+  (2.2e-16), se pierde al redondear y v deja de cambiar 2.5e-15 m/s por
+  debajo de m g / β: unas 5.6 separaciones de 4.4e-16.
 
 ## 3. Comparación entre lenguajes
 
@@ -72,38 +82,36 @@ Causa de cada diferencia:
 
 Entorno de medición: Microsoft Windows 11 家庭中文版 (Home China), versión
 10.0.22631; procesador 12th Gen Intel Core i5-12450H (8 núcleos,
-12 hilos); 31.7 GiB de memoria; plan de energía Equilibrado, con el
-equipo conectado a la corriente; GNU Fortran 16.2.0 de WinLibs
-(MinGW-W64 x86_64-ucrt-posix-seh). Fortran: 100 repeticiones por
-versión después de una llamada de calentamiento, medidas con
-`system_clock` de 64 bits (resolución 0.0001 ms); detalle en
-`resultados/fortran-latencia.md`.
+12 hilos); 31.7 GiB de memoria; plan de energía Equilibrado; GNU
+Fortran 16.2.0 de WinLibs (MinGW-W64 x86_64-ucrt-posix-seh). Fortran:
+100 repeticiones por versión después de una llamada de calentamiento,
+medidas con `system_clock` de 64 bits (resolución 0.0001 ms); detalle
+en `resultados/fortran-latencia.md`. Además, quien midió comprobó con
+`Win32_Battery` que el equipo estaba conectado a la corriente; el
+script no registra ese dato.
 
 ## 4. Análisis
 
-- **Beta:** la versión en Fortran encontró β = 573.885155 kg/s con
-  25 simulaciones (837 049 pasos RK4). La velocidad de llegada quedó
-  5.99e-7 m/s por debajo de 8 / 3.6 m/s, dentro de la tolerancia de
-  1e-6 m/s.
-- **Verificación analítica:** las diferencias con la solución exacta
-  (1.55e-4 kg/s, -4.85e-9 s y -2.2e-15 m/s) son menores que las que
-  permiten la tolerancia de velocidad, la del tiempo de impacto y el
+- **Beta y verificación:** β = 573.885155 kg/s con 25 simulaciones
+  (837 049 pasos RK4); las diferencias con la solución exacta (§2)
+  quedan dentro de la tolerancia de velocidad, la del impacto y el
   redondeo.
 - **Latencia:** una búsqueda tarda en promedio 19.14 ms con `-O2` y
   29.87 ms con `-O0`: `-O2` es 1.56 veces más rápida con el promedio y
   1.60 con la mediana (18.44 ms frente a 29.55 ms). Dividido entre los
   837 049 pasos RK4, son unos 22.9 ns por paso con `-O2` y 35.7 ns con
   `-O0`.
-- **Efecto de `-O2`:** cambia solo el tiempo. Beta, tiempo, distancia,
-  velocidad y contadores son idénticos bit a bit con `-O0` y con `-O2`,
-  y en las 100 repeticiones de cada versión.
+- **Efecto de `-O2`:** `-O2` solo cambia la latencia. Beta, tiempo,
+  distancia, velocidad y contadores son idénticos en todas las cifras
+  impresas con `-O0` y `-O2`, y bit a bit en las 100 repeticiones de
+  cada versión.
 - **Dispersión:** la desviación es de 2.87 ms (9.6 % del promedio) con
   `-O0` y de 3.28 ms (17.2 %) con `-O2`. Solo 1 repetición con `-O0` y
   3 con `-O2` superan 1.5 veces la mediana, con máximos de 49.79 y
   36.05 ms. Como cada repetición hace exactamente el mismo cálculo, la
   variación viene del entorno; por eso el mínimo y la mediana son las
-  referencias más estables. Durante la medición había otros programas
-  abiertos que usaban cerca del 5 % del procesador.
+  referencias más estables. Quien midió observó que había otros
+  programas abiertos durante la medición.
 
 ## 5. Conclusión
 

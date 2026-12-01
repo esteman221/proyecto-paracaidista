@@ -472,6 +472,19 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.8.6 — Precisiones en la respuesta de la investigación en Fortran
+
+- La verificación analítica muestra 16 o 17 cifras, la convención del
+  signo de la diferencia y el β numérico exacto; los valores analíticos
+  se evaluaron en precisión extendida.
+- Diferencia de velocidad corregida a -2.5e-15 m/s, explicada por el
+  estancamiento de v desde t ≈ 7.8 s, y desglose de la diferencia de
+  tiempo.
+- La carga de otros programas y la conexión a la corriente se presentan
+  como observaciones de quien midió, porque el script no las registra.
+- `-O2` aparece idéntico a `-O0` en las cifras impresas y bit a bit
+  entre las repeticiones de cada versión.
+
 ### v0.8.5 — Instrucciones del demo en Fortran
 
 - Subsección "Demo de latencia" en "Compilación y uso (Fortran)": qué
