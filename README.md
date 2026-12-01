@@ -424,24 +424,26 @@ decimales, por eso su diferencia es la del valor impreso.
 pregunta de investigación: busca beta, por defecto para el caso de
 estudio, y mide cuánto tarda. Solo mide la llamada a `buscar_beta`, con
 `system_clock`: tras una búsqueda de calentamiento sin medir, la repite
-N veces y mide cada repetición por separado. Para medir, en Windows
-desde Git Bash o MSYS2:
+N veces y mide cada repetición por separado. Para medir, desde Bash
+(en Windows, Git Bash o MSYS2):
 
 ```bash
 bash investigacion/demos/fortran/medir.sh [repeticiones]
 ```
 
 Por defecto hace 30 repeticiones; el compilador se elige con `FC`. El
-script comprueba que el demo compile sin advertencias con las banderas
-por defecto de `compilar.sh`, compila sin `-fcheck` una versión con
-`-O0` y otra con `-O2`, en `build/demo-fortran/O0/` y
-`build/demo-fortran/O2/`, y ejecuta ambas con el caso de estudio. Deja
-en `investigacion/resultados/` el resumen `fortran-latencia.md`, los
-tiempos en `fortran-latencia.csv` y las salidas del demo. Esos archivos
-están versionados: cada ejecución los reemplaza.
+script compila el demo con las banderas por defecto de `compilar.sh`,
+comprueba que no haya advertencias y ejecuta esa versión con 1
+repetición como prueba de humo, fuera de los resultados. Luego compila
+sin `-fcheck` una versión con `-O0` y otra con `-O2`, en
+`build/demo-fortran/O0/` y `build/demo-fortran/O2/`, y ejecuta ambas con
+el caso de estudio. Deja en `investigacion/resultados/` el resumen
+`fortran-latencia.md`, los tiempos en `fortran-latencia.csv` y las
+salidas del demo. Esos archivos están versionados: cada ejecución los
+reemplaza.
 
 Después, cada versión se puede ejecutar directamente (en Linux, sin
-`.exe`; la carpeta `bin` de gfortran debe estar en el PATH):
+`.exe`; en Windows, con la carpeta `bin` de gfortran en el PATH):
 
 ```bash
 build/demo-fortran/O2/demo_latencia.exe [masa_persona [masa_equipo [altura [repeticiones]]]]
@@ -449,10 +451,11 @@ build/demo-fortran/O2/demo_latencia.exe [masa_persona [masa_equipo [altura [repe
 
 Los argumentos son opcionales y van en ese orden; los que faltan toman
 los valores del caso de estudio: 80 kg, 50 kg, 1500 m y 30
-repeticiones. Con un dato no válido, el demo escribe el error y la forma
-de uso en la salida de errores y termina con código 1. No crea archivos:
-su salida son líneas `clave = valor` y un bloque CSV con el tiempo de
-cada repetición. Ejemplo real, con partes omitidas (`...`):
+repeticiones. Con un dato no válido, el demo escribe en la salida de
+errores el mensaje y la forma de uso, y gfortran agrega al final la
+línea `STOP 1`; el código de salida es 1. No crea archivos: su salida
+son líneas `clave = valor` y un bloque CSV con el tiempo de cada
+repetición. Ejemplo real, con partes omitidas (`...`):
 
 ```text
 $ build/demo-fortran/O2/demo_latencia.exe 80 50 1500 3
@@ -471,6 +474,16 @@ La respuesta de la investigación está en `investigacion/RESPUESTA.md`,
 y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
+
+### v0.8.10 — Precisiones en el uso de la IA y en el demo
+
+- `docs/USO-DE-LA-IA.md`: los cambios los revisaron agentes revisores
+  distintos de su autor; precisiones en los ejemplos de la revisión,
+  en el origen del diseño y en dónde se anotaron las discrepancias.
+- "Demo de latencia": `medir.sh` se ejecuta desde Bash, también en
+  Linux, y hace antes una prueba de humo con la versión estricta.
+- Ante un error, el demo termina con la línea `STOP 1` de gfortran y
+  código 1; la carpeta `bin` en el PATH se pide solo en Windows.
 
 ### v0.8.9 — Precisiones sobre el error de RK4 en la respuesta
 
