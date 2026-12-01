@@ -28,15 +28,20 @@
 #      (todos menos main.f90), estadisticas.f90 y demo_latencia.f90, en ese
 #      orden, con -std=f2008 -Wall -Wextra -pedantic -fcheck=all, solo para
 #      comprobar que no haya advertencias. Si el compilador escribe algo,
-#      aunque sea una advertencia, el script falla.
+#      aunque sea una advertencia, el script falla. Después ejecuta esa
+#      versión una vez, con 1 repetición, como prueba de humo de las
+#      comprobaciones de -fcheck=all; su salida no forma parte de los
+#      resultados.
 #   2. Compila las dos versiones que se miden, SIN -fcheck para no medir
 #      las comprobaciones en tiempo de ejecución:
 #        -std=f2008 -O0 en build/demo-fortran/O0/
 #        -std=f2008 -O2 en build/demo-fortran/O2/
 #   3. Ejecuta cada versión con el caso de estudio (80 kg, 50 kg, 1500 m) y
 #      N repeticiones; primero -O0 y después -O2, una tras otra. Falla si el
-#      demo termina con error, escribe algo en la salida de errores, la
-#      búsqueda no tiene éxito o las repeticiones no dan todas lo mismo.
+#      demo termina con error, escribe algo en la salida de errores, falta
+#      alguna de las claves que usa el resumen, no hay N tiempos, la
+#      búsqueda no tiene éxito, las repeticiones no dan todas lo mismo o el
+#      tiempo mínimo no supera la resolución del reloj.
 #   4. Registra el entorno: sistema operativo, procesador, memoria,
 #      compilador, banderas, fecha y repeticiones.
 #   5. Escribe en investigacion/resultados/:
@@ -77,11 +82,14 @@ if [ "$#" -gt 1 ]; then
 fi
 
 # Repeticiones: argumento, variable REPETICIONES o 30. Se exige un entero
-# positivo escrito solo con dígitos (a lo sumo 7, para no desbordar la
-# aritmética de bash); el demo rechaza los mayores que 1000000.
+# escrito solo con dígitos, de 1 a maximo_repeticiones, el mismo máximo que
+# acepta el demo; así el error aparece antes de compilar. La expresión
+# regular limita el texto a 7 cifras para que la comparación con -le no
+# desborde la aritmética de bash, y solo se compara si la cumple.
+maximo_repeticiones=1000000
 repeticiones="${1:-${REPETICIONES:-30}}"
-if ! [[ "$repeticiones" =~ ^[1-9][0-9]{0,6}$ ]]; then
-   echo "Error: las repeticiones deben ser un entero positivo (se recibio '$repeticiones')." >&2
+if ! [[ "$repeticiones" =~ ^[1-9][0-9]{0,6}$ ]] || ! [ "$repeticiones" -le "$maximo_repeticiones" ]; then
+   echo "Error: las repeticiones deben ser un entero de 1 a $maximo_repeticiones (se recibio '$repeticiones')." >&2
    echo "$uso" >&2
    exit 1
 fi
@@ -166,24 +174,45 @@ construir() {
    compilar "$FC" "$@" "${objetos[@]}" -o "$carpeta/demo_latencia$sufijo"
 }
 
+# Claves de la salida del demo que usan el resumen y las comprobaciones.
+# medir verifica que estén todas antes de escribir ningún resultado.
+claves_usadas=(exito repeticiones_identicas repeticiones_distintas
+   beta_kg_s tiempo_s distancia_m velocidad_m_s velocidad_km_h
+   diferencia_velocidad_m_s simulaciones pasos_rk4
+   tasa_reloj_cuentas_s resolucion_reloj_ms
+   latencia_promedio_ms latencia_minima_ms latencia_mediana_ms
+   latencia_maxima_ms latencia_desviacion_ms)
+
 # -----------------------------------------------------------------------------
-# valor <archivo> <clave>
+# buscar_valor <archivo> <clave>
 #   Escribe el valor de la primera línea "clave = valor" del archivo, sin
-#   espacios a los lados. Termina el script si la clave no está.
+#   espacios a los lados, o nada si la clave no está. awk lee el archivo
+#   directamente, sin tubería.
 # -----------------------------------------------------------------------------
-valor() {
-   local texto
-   texto="$(awk -v clave="$2" '
-      index($0, "=") > 0 {
+buscar_valor() {
+   awk -v clave="$2" '
+      !visto && index($0, "=") > 0 {
          k = substr($0, 1, index($0, "=") - 1)
          gsub(/[ \t]+$/, "", k)
          if (k == clave) {
             v = substr($0, index($0, "=") + 1)
             gsub(/^[ \t]+|[ \t]+$/, "", v)
             print v
-            exit
+            visto = 1
          }
-      }' "$1")"
+      }' "$1"
+}
+
+# -----------------------------------------------------------------------------
+# valor <archivo> <clave>
+#   Como buscar_valor, pero avisa si la clave no está. Se usa dentro de
+#   $(...), donde exit solo termina la subshell y no el script; por eso
+#   medir comprueba antes todas las claves con comprobar_claves, y aquí la
+#   falta de una clave solo puede deberse a un error del propio script.
+# -----------------------------------------------------------------------------
+valor() {
+   local texto
+   texto="$(buscar_valor "$1" "$2")"
    if [ -z "$texto" ]; then
       echo "Error: no se encontro '$2' en $1." >&2
       exit 1
@@ -192,20 +221,46 @@ valor() {
 }
 
 # -----------------------------------------------------------------------------
+# comprobar_claves <archivo>
+#   Termina el script si al archivo le falta alguna de claves_usadas, o si
+#   no tiene una línea de CSV por repetición. Se llama fuera de $(...), así
+#   que exit termina el script.
+# -----------------------------------------------------------------------------
+comprobar_claves() {
+   local archivo="$1" clave faltan=() lineas_csv
+   for clave in "${claves_usadas[@]}"; do
+      if [ -z "$(buscar_valor "$archivo" "$clave")" ]; then
+         faltan+=("$clave")
+      fi
+   done
+   if [ "${#faltan[@]}" -gt 0 ]; then
+      echo "Error: faltan claves en $archivo: ${faltan[*]}." >&2
+      exit 1
+   fi
+   lineas_csv="$(awk '/^[0-9]+,/ { n++ } END { print n + 0 }' "$archivo")"
+   if [ "$lineas_csv" -ne "$repeticiones" ]; then
+      echo "Error: $archivo tiene $lineas_csv tiempos y se esperaban $repeticiones." >&2
+      exit 1
+   fi
+}
+
+# -----------------------------------------------------------------------------
 # medir <version>
 #   Ejecuta build/demo-fortran/<version>/demo_latencia con el caso de
 #   estudio y guarda su salida, sin retornos de carro (gfortran en Windows
 #   termina las líneas con CRLF), en build/demo-fortran/fortran-salida-
 #   <version>.txt. Termina el script si el demo falla, escribe algo en la
-#   salida de errores, la búsqueda no tiene éxito o alguna repetición dio un
-#   resultado distinto.
+#   salida de errores, le falta alguna clave o algún tiempo, la búsqueda no
+#   tiene éxito, alguna repetición dio un resultado distinto o el tiempo
+#   mínimo no supera la resolución del reloj. Esto último evita además una
+#   división entre cero al calcular la relación -O0 / -O2.
 # -----------------------------------------------------------------------------
 medir() {
    local version="$1"
    local ejecutable="$salida/$version/demo_latencia$sufijo"
    local crudo="$salida/fortran-salida-$version.txt"
    local errores="$salida/errores-$version.txt"
-   local estado=0
+   local estado=0 minimo resolucion
    echo "$ejecutable ${caso[*]} $repeticiones"
    "$ejecutable" "${caso[@]}" "$repeticiones" 2> "$errores" | tr -d '\r' > "$crudo" || estado=$?
    if [ "$estado" -ne 0 ] || [ -s "$errores" ]; then
@@ -214,9 +269,17 @@ medir() {
       echo "Error: el demo $version termino con codigo $estado o escribio errores." >&2
       exit 1
    fi
+   comprobar_claves "$crudo"
    if [ "$(valor "$crudo" exito)" != "si" ] || [ "$(valor "$crudo" repeticiones_identicas)" != "si" ]; then
       cat "$crudo"
       echo "Error: el demo $version no encontro beta o sus repeticiones no coinciden." >&2
+      exit 1
+   fi
+   minimo="$(valor "$crudo" latencia_minima_ms)"
+   resolucion="$(valor "$crudo" resolucion_reloj_ms)"
+   if ! awk -v a="$minimo" -v r="$resolucion" 'BEGIN { exit !(a + 0 > r + 0) }'; then
+      echo "Error: con $version, la latencia minima ($minimo ms) no supera la resolucion" \
+           "del reloj ($resolucion ms); la medicion no es valida." >&2
       exit 1
    fi
 }
@@ -294,49 +357,83 @@ registrar_entorno() {
       plan_energia="$(dato_informe "$informe" plan "desconocido")"
       carga="$(dato_informe "$informe" carga "$carga")"
    elif [ "$sistema" = "linux" ]; then
+      # lscpu se ejecuta una sola vez por consulta y su texto se procesa
+      # después, sin tuberías: con pipefail, un "lscpu | awk ...; exit"
+      # puede terminar lscpu por SIGPIPE (código 141) y detener el script
+      # sin mensaje. Los awk tampoco usan exit: se quedan con la primera
+      # coincidencia mediante una bandera. LC_ALL=C evita que lscpu traduzca
+      # los nombres de los campos. Si lscpu no existe o falla, el texto
+      # queda vacío y el dato queda como "desconocido".
+      local lscpu_texto="" lscpu_nucleos=""
+      lscpu_texto="$(LC_ALL=C lscpu 2> /dev/null || true)"
+      lscpu_nucleos="$(LC_ALL=C lscpu -p=core,socket 2> /dev/null || true)"
       if [ -r /etc/os-release ]; then
-         so="$(awk -F= '$1 == "PRETTY_NAME" { gsub(/"/, "", $2); print $2 }' /etc/os-release)"
-         so="${so:-desconocido}"
+         so="$(awk -F= '$1 == "PRETTY_NAME" && !visto { gsub(/"/, "", $2); print $2; visto = 1 }' /etc/os-release)"
       fi
       version_so="$(uname -r)"
-      # LC_ALL=C para que lscpu no traduzca los nombres de los campos.
-      if command -v lscpu > /dev/null 2>&1; then
-         cpu="$(LC_ALL=C lscpu | awk -F: '/^Model name/ { gsub(/^[ \t]+/, "", $2); print $2; exit }')"
-         # Núcleos físicos: pares (núcleo, zócalo) distintos.
-         nucleos="$(LC_ALL=C lscpu -p=core,socket | grep -v '^#' | sort -u | wc -l | tr -d ' ')"
-         frecuencia="$(LC_ALL=C lscpu | awk -F: '/^CPU max MHz/ { gsub(/^[ \t]+/, "", $2); print $2 " MHz (CPU max MHz de lscpu)"; exit }')"
-      elif [ -r /proc/cpuinfo ]; then
-         cpu="$(awk -F: '/^model name/ { gsub(/^[ \t]+/, "", $2); print $2; exit }' /proc/cpuinfo)"
+      cpu="$(awk -F: '/^Model name/ && !visto { gsub(/^[ \t]+/, "", $2); print $2; visto = 1 }' <<< "$lscpu_texto")"
+      if [ -z "$cpu" ] && [ -r /proc/cpuinfo ]; then
+         cpu="$(awk -F: '/^model name/ && !visto { gsub(/^[ \t]+/, "", $2); print $2; visto = 1 }' /proc/cpuinfo)"
       fi
-      cpu="${cpu:-desconocido}"
-      nucleos="${nucleos:-desconocido}"
-      frecuencia="${frecuencia:-desconocida}"
-      hilos="$(getconf _NPROCESSORS_ONLN 2> /dev/null || echo desconocido)"
+      # Núcleos físicos: pares (núcleo, zócalo) distintos de lscpu -p.
+      nucleos="$(awk -F, '!/^#/ && NF >= 2 { pares[$1 "," $2] = 1 }
+                         END { n = 0; for (p in pares) n++; if (n > 0) print n }' <<< "$lscpu_nucleos")"
+      frecuencia="$(awk -F: '/^CPU max MHz/ && !visto { gsub(/^[ \t]+/, "", $2); print $2 " MHz (CPU max MHz de lscpu)"; visto = 1 }' <<< "$lscpu_texto")"
+      hilos="$(getconf _NPROCESSORS_ONLN 2> /dev/null || true)"
       if [ -r /proc/meminfo ]; then
          memoria="$(awk '/^MemTotal:/ { printf "%.1f GiB", $2 / 1048576 }' /proc/meminfo)"
       fi
       if [ -r /proc/loadavg ]; then
          carga="$(awk '{ print $1 " " $2 " " $3 " (promedios de 1, 5 y 15 min de /proc/loadavg)" }' /proc/loadavg)"
       fi
+      so="${so:-desconocido}"
+      cpu="${cpu:-desconocido}"
+      nucleos="${nucleos:-desconocido}"
+      frecuencia="${frecuencia:-desconocida}"
+      hilos="${hilos:-desconocido}"
+      memoria="${memoria:-desconocida}"
+      carga="${carga:-desconocida}"
    fi
-   compilador="$("$FC" --version | head -n 1 | tr -d '\r')"
+   # Primera línea de gfortran --version, tomada del texto completo y no con
+   # "| head -n 1", que puede cortar la tubería antes de que el compilador
+   # termine de escribir (SIGPIPE con pipefail).
+   compilador="$("$FC" --version 2> /dev/null | tr -d '\r' || true)"
+   compilador="${compilador%%$'\n'*}"
+   compilador="${compilador:-desconocido}"
    fecha="$(date '+%Y-%m-%d %H:%M:%S %z')"
 }
 
 # -----------------------------------------------------------------------------
 # dato_informe <informe> <clave> <valor por defecto>
 #   Escribe el valor de la línea "clave=valor" del informe de PowerShell, o
-#   el valor por defecto si no está o está vacío.
+#   el valor por defecto si no está o está vacío. El informe se pasa a awk
+#   con <<< y sin exit, por la misma razón que lscpu (ver arriba).
 # -----------------------------------------------------------------------------
 dato_informe() {
    local texto
-   texto="$(printf '%s\n' "$1" | awk -v clave="$2" 'index($0, "=") > 0 && substr($0, 1, index($0, "=") - 1) == clave { print substr($0, index($0, "=") + 1); exit }')"
+   texto="$(awk -v clave="$2" '!visto && index($0, "=") > 0 && substr($0, 1, index($0, "=") - 1) == clave { print substr($0, index($0, "=") + 1); visto = 1 }' <<< "$1")"
    printf '%s\n' "${texto:-$3}"
 }
 
 # --- 1. Comprobación sin advertencias ----------------------------------------
 echo "== Compilacion estricta (solo comprueba que no haya advertencias) =="
 construir "$salida/estricto" "${banderas_estrictas[@]}"
+
+# Prueba de humo de la versión estricta: una repetición con las
+# comprobaciones de -fcheck=all activas (límites de arreglos, etc.). Su
+# salida queda en build/demo-fortran/ y no se usa en los resultados.
+echo
+echo "== Prueba de humo de la version estricta (1 repeticion) =="
+humo="$salida/humo-estricto.txt"
+estado_humo=0
+echo "$salida/estricto/demo_latencia$sufijo ${caso[*]} 1"
+"$salida/estricto/demo_latencia$sufijo" "${caso[@]}" 1 > "$humo" 2>&1 || estado_humo=$?
+if [ "$estado_humo" -ne 0 ]; then
+   tr -d '\r' < "$humo"
+   echo "Error: la version estricta termino con codigo $estado_humo." >&2
+   exit 1
+fi
+echo "Sin errores."
 
 # --- 2. Versiones que se miden -----------------------------------------------
 echo

@@ -472,6 +472,19 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.8.8 — Correcciones del script de medición en Fortran
+
+- `medir.sh` rechaza más de 1000000 repeticiones antes de compilar, como
+  indica su encabezado.
+- Antes de escribir resultados comprueba que la salida del demo tenga
+  todas las claves que usa y un tiempo por repetición, y que el mínimo
+  supere la resolución del reloj; así no hay celdas vacías ni división
+  entre cero.
+- Ejecuta una vez la versión con `-fcheck=all`, con 1 repetición, como
+  prueba de humo; no entra en los resultados.
+- En Linux lee `lscpu` una sola vez y procesa su texto sin tuberías,
+  para no detenerse por SIGPIPE con `pipefail`.
+
 ### v0.8.7 — Correcciones del demo de latencia en Fortran
 
 - El demo termina con `stop 1` en lugar de `error stop 1`: escribe
