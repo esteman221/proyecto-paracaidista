@@ -472,6 +472,17 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.8.7 — Correcciones del demo de latencia en Fortran
+
+- El demo termina con `stop 1` en lugar de `error stop 1`: escribe
+  "STOP 1" sin la traza de gfortran y el código de salida sigue en 1.
+- Un argumento de más de 256 caracteres tiene su propio mensaje, que
+  toma el límite de `largo_argumento`; uno de 256 se acepta.
+- El comentario de `medir_latencia` aclara que el orden entre la
+  escritura `volatile` y el reloj lo da GCC, no el estándar, y que con
+  gfortran 16.2 la llamada se queda en el bucle aun sin `volatile`.
+- Líneas de código de 100 caracteres o menos; la salida no cambia.
+
 ### v0.8.6 — Precisiones en la respuesta de la investigación en Fortran
 
 - La verificación analítica muestra 16 o 17 cifras, la convención del

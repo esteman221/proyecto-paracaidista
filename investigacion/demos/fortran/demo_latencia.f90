@@ -46,9 +46,11 @@
 !
 ! Código de salida:
 !   0 si la medición se completó y todas las repeticiones dieron el mismo
-!   resultado; 1 (error stop, al final del programa) en cualquier otro caso.
-!   Con error stop, gfortran escribe además "ERROR STOP 1" y una traza
-!   (backtrace) en la salida de errores, después del mensaje del programa.
+!   resultado; 1 (stop 1, al final del programa) en cualquier otro caso.
+!   Con stop 1, gfortran escribe además "STOP 1" en la salida de errores,
+!   después del mensaje del programa. No se usa error stop porque gfortran
+!   le agrega una traza (backtrace) que parece un fallo del programa y no
+!   la causa informada.
 ! =============================================================================
 program demo_latencia
    use, intrinsic :: iso_fortran_env, only: int64, output_unit, error_unit, &
@@ -187,12 +189,12 @@ program demo_latencia
    ! Única salida del programa, común a todas las ramas. El código 1 permite
    ! que medir.sh detecte cualquier error sin interpretar los mensajes.
    ! Antes se vacían las salidas: al redirigirlas, gfortran las guarda en un
-   ! búfer y, sin flush, el texto "ERROR STOP 1" del sistema de ejecución
+   ! búfer y, sin flush, el texto "STOP 1" del sistema de ejecución
    ! aparecería antes que el mensaje de error del programa.
    if (.not. programa_correcto) then
       flush(output_unit)
       flush(error_unit)
-      error stop 1
+      stop 1
    end if
 
 contains
@@ -223,8 +225,10 @@ contains
    !   - Repeticiones se convierte como real y se acepta cualquier escritura
    !     de un entero en el rango (30, 30.0 o 3e1); 30.5, 0 o -1 se rechazan.
    !   - get_command_argument devuelve status = -1 si el argumento no cabe
-   !     en el texto y un valor positivo si no pudo obtenerlo; en ambos
-   !     casos se rechaza, para no convertir un texto incompleto.
+   !     en el texto (tiene más de largo_argumento caracteres) y un valor
+   !     positivo si no pudo obtenerlo. Ambos casos se rechazan, para no
+   !     convertir un texto incompleto, con un mensaje distinto para cada
+   !     uno.
    !   - El bucle termina en el primer error (bandera correctos) para
    !     informar una sola causa, la del primer argumento incorrecto.
    ! --------------------------------------------------------------------------
@@ -265,10 +269,14 @@ contains
             estado = 0
          end if
 
-         if (estado /= 0) then
+         if (estado == -1) then
             correctos = .false.
-            mensaje = 'No se pudo leer el argumento ' // trim(nombres_argumentos(posicion)) &
-                      // ' (debe tener menos de 256 caracteres)'
+            write(mensaje, '(A, A, A, I0, A)') 'El argumento ', &
+               trim(nombres_argumentos(posicion)), ' es demasiado largo (a lo sumo ', &
+               largo_argumento, ' caracteres)'
+         else if (estado /= 0) then
+            correctos = .false.
+            mensaje = 'No se pudo leer el argumento ' // trim(nombres_argumentos(posicion))
          else
             call convertir_texto_a_real(texto, valores(posicion), convertido)
             if (.not. convertido) then
@@ -317,7 +325,7 @@ contains
    ! Notas:
    !   Inf y NaN se rechazan antes de compararlos: una comparación de orden
    !   con NaN es falsa, pero levanta la bandera IEEE de operación inválida y
-   !   gfortran la informaría al terminar con error stop. La parte
+   !   gfortran la informaría al terminar con stop. La parte
    !   fraccionaria se revisa solo dentro del rango, donde aint es exacto;
    !   "no mayor que 0" reconoce el cero sin comparar reales con igualdad
    !   (-Wcompare-reals).
@@ -365,9 +373,18 @@ contains
    !   - Un resultado de cada llamada (beta) se guarda en otra variable
    !     volatile. Escribir en ella es un efecto que el compilador debe
    !     conservar, así que la llamada debe completarse antes.
-   !   - Esa escritura va ANTES de la segunda lectura del reloj: las
-   !     escrituras volatile y las llamadas a system_clock no se reordenan
-   !     entre sí, de modo que la llamada queda dentro del intervalo medido.
+   !   - Esa escritura va ANTES de la segunda lectura del reloj, para que la
+   !     llamada quede dentro del intervalo medido. Fortran 2008 no garantiza
+   !     el orden entre una escritura volatile y la llamada a system_clock;
+   !     es el comportamiento de GCC, que en la práctica conserva el orden
+   !     entre los accesos volatile y las llamadas a procedimientos
+   !     externos. El ensamblador de gfortran 16.2 con -O2 lo confirma:
+   !     reloj, lecturas volatile, buscar_beta, escritura volatile y reloj,
+   !     en ese orden.
+   !   Es una protección preventiva: con gfortran 16.2, una copia del demo
+   !   sin volatile también conserva la llamada en el bucle con -O2 (y con
+   !   -O2 -flto), porque el compilador no saca del bucle esta función. Otro
+   !   compilador u otra versión podrían hacerlo.
    !   El costo extra son dos lecturas y una escritura de memoria, del orden
    !   de nanosegundos, frente a búsquedas de decenas de milisegundos.
    !
@@ -716,7 +733,8 @@ contains
       end if
 
       write(output_unit, '(A)') ''
-      write(output_unit, '(A)') '# Medicion (solo la llamada a buscar_beta; 1 llamada de calentamiento sin medir)'
+      write(output_unit, '(A)') '# Medicion (solo la llamada a buscar_beta; ' &
+                                // '1 llamada de calentamiento sin medir)'
       call escribir_entero('repeticiones', int(size(tiempos_ms), int64))
       call escribir_entero('tasa_reloj_cuentas_s', tasa)
       call escribir_real('resolucion_reloj_ms', 1000.0_rk / real(tasa, rk), 6)
@@ -750,17 +768,21 @@ contains
    ! --------------------------------------------------------------------------
    subroutine mostrar_uso()
 
-      write(error_unit, '(A)') 'Uso: demo_latencia [masa_persona [masa_equipo [altura [repeticiones]]]]'
-      write(error_unit, '(A)') '  masa_persona : masa del paracaidista en kg, mayor que 0 (por defecto ' &
+      write(error_unit, '(A)') 'Uso: demo_latencia ' &
+                               // '[masa_persona [masa_equipo [altura [repeticiones]]]]'
+      write(error_unit, '(A)') '  masa_persona : masa del paracaidista en kg, ' &
+                               // 'mayor que 0 (por defecto ' &
                                // trim(valores_defecto(1)) // ')'
       write(error_unit, '(A)') '  masa_equipo  : masa del equipo en kg, 0 o mayor (por defecto ' &
                                // trim(valores_defecto(2)) // ')'
-      write(error_unit, '(A)') '  altura       : altura del salto en m, mayor que 0 (por defecto ' &
+      write(error_unit, '(A)') '  altura       : altura del salto en m, ' &
+                               // 'mayor que 0 (por defecto ' &
                                // trim(valores_defecto(3)) // ')'
       write(error_unit, '(A, I0, A)') '  repeticiones : busquedas medidas, entero de 1 a ', &
                                maximo_repeticiones, ' (por defecto ' &
                                // trim(valores_defecto(argumento_repeticiones)) // ')'
-      write(error_unit, '(A)') 'Los numeros usan punto decimal. Ejemplo: demo_latencia 80 50 1500 30'
+      write(error_unit, '(A)') 'Los numeros usan punto decimal. ' &
+                               // 'Ejemplo: demo_latencia 80 50 1500 30'
 
    end subroutine mostrar_uso
 
