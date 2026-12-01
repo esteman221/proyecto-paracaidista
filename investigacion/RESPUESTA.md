@@ -51,14 +51,19 @@ Causa de cada diferencia:
   1e-8 s y devuelve su punto medio, a lo sumo a 5e-9 s del cruce; aquí
   aporta -4.18e-9 s. El resto es redondeo en los 33 761 pasos completos
   de 0.02 s: -0.32e-9 s de la suma de t y -0.35e-9 s de la suma de x.
-  El error de truncamiento de RK4 no aporta: como la EDO es lineal, el
-  de v es proporcional a e^(−βt/m) y el de x es el de v dividido entre
-  β/m, así que en T ambos son 0.
+  El error de truncamiento de RK4 no aporta. Como la EDO es lineal, cada
+  paso multiplica la distancia de v a m g / β por el factor de
+  amplificación de RK4, R(q) = 1 − q + q²/2 − q³/6 + q⁴/24, con
+  q = h β / m. Tras n pasos, el error de v es
+  −(m g / β) (R(q)^n − e^(−βt/m)), que a primer orden vale
+  −g t e^(−βt/m) q⁴/120, y el de x es el de v con el signo contrario,
+  dividido entre β/m. Ambos llevan el factor e^(−βt/m), así que en T
+  son 0.
 - **Velocidad:** no es redondeo acumulado, sino estancamiento. Cada paso
-  acerca v a m g / β en unas 0.085 veces la distancia que falta
-  (1 − R(q), con q = h β / m ≈ 0.088). Desde t ≈ 7.8 s (paso 388), esa
-  corrección es menor que media separación entre reales cerca de 2.22
-  (2.2e-16), se pierde al redondear y v deja de cambiar 2.5e-15 m/s por
+  acerca v a m g / β en 1 − R(q) ≈ 0.085 veces la distancia que falta
+  (q ≈ 0.088). Después del paso 388 (t = 7.76 s), el último que cambia
+  v, esa corrección es menor que media separación entre reales cerca de
+  2.22 (2.2e-16), se pierde al redondear y v queda 2.5e-15 m/s por
   debajo de m g / β: unas 5.6 separaciones de 4.4e-16.
 
 ## 3. Comparación entre lenguajes

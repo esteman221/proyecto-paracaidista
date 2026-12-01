@@ -472,6 +472,14 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.8.9 — Precisiones sobre el error de RK4 en la respuesta
+
+- §2 de `RESPUESTA.md` define el factor de amplificación de RK4,
+  R(q) = 1 − q + q²/2 − q³/6 + q⁴/24, y da el error exacto de v y el de
+  x: ambos llevan el factor e^(−βt/m), no son solo proporcionales a él.
+- El estancamiento de v se sitúa después del paso 388 (t = 7.76 s), el
+  último que cambia la velocidad.
+
 ### v0.8.8 — Correcciones del script de medición en Fortran
 
 - `medir.sh` rechaza más de 1000000 repeticiones antes de compilar, como
