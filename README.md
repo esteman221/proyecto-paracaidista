@@ -475,6 +475,14 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.8.11 — Ajustes finales del script de medición en Fortran
+
+- Si `LoadPercentage` llega vacío, `medir.sh` registra la carga del
+  procesador como "desconocida", en lugar de " % (...)".
+- La prueba de humo con `-fcheck=all` guarda aparte la salida de
+  errores y exige que quede vacía, como en las mediciones: un aviso en
+  tiempo de ejecución también la detiene.
+
 ### v0.8.10 — Precisiones en el uso de la IA y en el demo
 
 - `docs/USO-DE-LA-IA.md`: los cambios los revisaron agentes revisores

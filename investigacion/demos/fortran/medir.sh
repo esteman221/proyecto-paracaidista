@@ -321,11 +321,14 @@ registrar_entorno() {
          # estar en otro idioma. El plan de energía se identifica por su
          # GUID, que no depende del idioma; los planes conocidos se nombran
          # y los demás se dejan como GUID. En "`$1" el acento grave evita
-         # que PowerShell tome $1 como una variable.
+         # que PowerShell tome $1 como una variable. LoadPercentage a veces
+         # llega vacío; en ese caso no se escribe la línea "carga=" y el
+         # dato queda como "desconocida", en lugar de " % (...)".
          informe="$("$powershell" -NoProfile -NonInteractive -Command '
             [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
             $os = Get-CimInstance Win32_OperatingSystem
             $cpus = @(Get-CimInstance Win32_Processor)
+            $carga = $cpus[0].LoadPercentage
             $cs = Get-CimInstance Win32_ComputerSystem
             $guid = ((powercfg /getactivescheme) -join " ") -replace ".*([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}).*", "`$1"
             $planes = @{
@@ -344,7 +347,9 @@ registrar_entorno() {
             "frecuencia=" + $cpus[0].MaxClockSpeed + " MHz (MaxClockSpeed de Win32_Processor)"
             "memoria=" + [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) + " GiB"
             "plan=" + $plan
-            "carga=" + $cpus[0].LoadPercentage + " % (LoadPercentage de Win32_Processor)"
+            if ($null -ne $carga) {
+               "carga=" + $carga + " % (LoadPercentage de Win32_Processor)"
+            }
          ' 2> /dev/null | tr -d '\r' || true)"
       fi
       so="$(dato_informe "$informe" so "$so")"
@@ -421,16 +426,21 @@ construir "$salida/estricto" "${banderas_estrictas[@]}"
 
 # Prueba de humo de la versión estricta: una repetición con las
 # comprobaciones de -fcheck=all activas (límites de arreglos, etc.). Su
-# salida queda en build/demo-fortran/ y no se usa en los resultados.
+# salida queda en build/demo-fortran/ y no se usa en los resultados. Como
+# en medir, la salida de errores se guarda aparte y debe quedar vacía:
+# algunas comprobaciones de -fcheck=all solo escriben un aviso ("Fortran
+# runtime warning") y el programa termina con código 0.
 echo
 echo "== Prueba de humo de la version estricta (1 repeticion) =="
 humo="$salida/humo-estricto.txt"
+humo_errores="$salida/humo-estricto-errores.txt"
 estado_humo=0
 echo "$salida/estricto/demo_latencia$sufijo ${caso[*]} 1"
-"$salida/estricto/demo_latencia$sufijo" "${caso[@]}" 1 > "$humo" 2>&1 || estado_humo=$?
-if [ "$estado_humo" -ne 0 ]; then
+"$salida/estricto/demo_latencia$sufijo" "${caso[@]}" 1 > "$humo" 2> "$humo_errores" || estado_humo=$?
+if [ "$estado_humo" -ne 0 ] || [ -s "$humo_errores" ]; then
    tr -d '\r' < "$humo"
-   echo "Error: la version estricta termino con codigo $estado_humo." >&2
+   tr -d '\r' < "$humo_errores" >&2
+   echo "Error: la version estricta termino con codigo $estado_humo o escribio errores." >&2
    exit 1
 fi
 echo "Sin errores."
