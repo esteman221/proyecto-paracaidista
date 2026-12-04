@@ -36,6 +36,10 @@ aproximada de 8 km/h.
 
 ## Versionamiento
 
+### v0.4.2 — Actualizacion del uso de la IA
+
+- Se creo "USO-IA-P1.md" que dice el uso de IA de la persona 1. Se elimina USO-DE-LA-IA.md. La idea es que cada integrante documente el uso de la IA en su caso.
+
 ### v0.4.1 — Enunciado del Proyecto
 
 - Se agrego el enunciado del Proyecto.
