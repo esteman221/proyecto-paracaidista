@@ -33,12 +33,25 @@ aproximada de 8 km/h.
 - `docs/`: modelo matemático y diseño.
 - `docs/diagramas/`: diagramas Nassi-Schneiderman.
 - `pruebas/`: casos de prueba y comparación de resultados.
+- `investigacion/`: pregunta de investigación, demos por lenguaje
+  y comparación de latencia entre lenguajes.
 
 ## Versionamiento
 
+
+### v0.5 — Estructura de la investigación
+
+- Carpeta `investigacion/` para la pregunta de investigación.
+- Carpetas de demos en C, Pascal y Fortran.
+- README con el título y la función de cada parte.
+- Plantilla `RESPUESTA.md` para la respuesta y la comparación
+  de latencia entre lenguajes.
+
 ### v0.4.2 — Actualizacion del uso de la IA
 
-- Se creo "USO-IA-P1.md" que dice el uso de IA de la persona 1. Se elimina USO-DE-LA-IA.md. La idea es que cada integrante documente el uso de la IA en su caso.
+- Se creo "USO-IA-P1.md" que dice el uso de IA de la persona 1. 
+- Se elimina USO-DE-LA-IA.md. 
+- La idea es que cada integrante documente el uso de la IA en su caso.
 
 ### v0.4.1 — Enunciado del Proyecto
 
