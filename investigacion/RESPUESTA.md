@@ -1,22 +1,70 @@
 # Respuesta a la pregunta de investigación
 
-> Pendiente: completar con los resultados de los programas.
+> Pendiente: resultados de C y Pascal y la comparación entre lenguajes.
 
 ## 1. Valor de beta encontrado
 
 | Dato | Valor |
 |---|---:|
-| Beta | — kg/s |
-| Tiempo de llegada | — s |
-| Velocidad de llegada | — m/s (— km/h) |
+| Beta | 573.885155 kg/s |
+| Tiempo de llegada | 675.226708 s |
+| Velocidad de llegada | 2.222222 m/s (7.999998 km/h) |
+
+Valores obtenidos con la versión en Fortran (`demos/fortran/`, detalle en
+`resultados/fortran-latencia.md`).
 
 ## 2. Verificación con la solución analítica
 
 | Dato | Numérico | Analítico | Diferencia |
 |---|---:|---:|---:|
-| Beta (kg/s) | — | — | — |
-| Tiempo de llegada (s) | — | — | — |
-| Velocidad de llegada (m/s) | — | — | — |
+| Beta (kg/s) | 573.8851547241211 | 573.885 | 1.55e-4 |
+| Tiempo de llegada (s) | 675.226708140049 | 675.226708144894 | -4.85e-9 |
+| Velocidad de llegada (m/s) | 2.2222216230929734 | 2.2222216230929759 | -2.5e-15 |
+
+Diferencia = numérico − analítico. Los valores numéricos son los de
+Fortran; el β numérico es exactamente 573.88515472412109375 kg/s, su
+valor binario en doble precisión. Los analíticos salen de §9 de
+`docs/modelo-matematico.md`, con g = 9.81 m/s², evaluados en precisión
+extendida (aritmética decimal de 60 dígitos) a partir de los valores
+binarios exactos de los resultados:
+
+- **Beta:** con el beta encontrado, βT/m ≈ 2981 y e^(−βT/m) es 0 en
+  doble precisión, así que la velocidad de llegada es la velocidad
+  límite, v(T) = m g / β. El β exacto del modelo es entonces
+  m g / v_obj = 130 · 9.81 / (8 / 3.6) = 573.885 kg/s.
+- **Tiempo:** de x(T) = H, con la exponencial nula, queda
+  T = H / v_lím + m / β, con v_lím = m g / β. Se calcula con el β
+  numérico para comparar la simulación con la solución exacta del mismo
+  β; con el β exacto, T cambiaría 1.82e-4 s por la diferencia de β, que
+  se debe a la tolerancia de la búsqueda y no a la simulación.
+- **Velocidad:** v(T) = (m g / β) (1 − e^(−βT/m)) = m g / β, con el
+  mismo β numérico y ese T.
+
+Causa de cada diferencia:
+
+- **Beta:** la búsqueda se detiene en cuanto |v − v_obj| ≤ 1e-6 m/s.
+  Como v = m g / β, un error Δv equivale a Δβ = β Δv / v, así que la
+  tolerancia permite |Δβ| ≤ β · 1e-6 / v ≈ 2.58e-4 kg/s. La velocidad
+  quedó 5.99e-7 m/s por debajo del objetivo, que corresponde a los
+  1.55e-4 kg/s de la tabla.
+- **Tiempo:** la localización del impacto termina con un intervalo de
+  1e-8 s y devuelve su punto medio, a lo sumo a 5e-9 s del cruce; aquí
+  aporta -4.18e-9 s. El resto es redondeo en los 33 761 pasos completos
+  de 0.02 s: -0.32e-9 s de la suma de t y -0.35e-9 s de la suma de x.
+  El error de truncamiento de RK4 no aporta. Como la EDO es lineal, cada
+  paso multiplica la distancia de v a m g / β por el factor de
+  amplificación de RK4, R(q) = 1 − q + q²/2 − q³/6 + q⁴/24, con
+  q = h β / m. Tras n pasos, el error de v es
+  −(m g / β) (R(q)^n − e^(−βt/m)), que a primer orden vale
+  −g t e^(−βt/m) q⁴/120, y el de x es el de v con el signo contrario,
+  dividido entre β/m. Ambos llevan el factor e^(−βt/m), así que en T
+  son 0.
+- **Velocidad:** no es redondeo acumulado, sino estancamiento. Cada paso
+  acerca v a m g / β en 1 − R(q) ≈ 0.085 veces la distancia que falta
+  (q ≈ 0.088). Después del paso 388 (t = 7.76 s), el último que cambia
+  v, esa corrección es menor que media separación entre reales cerca de
+  2.22 (2.2e-16), se pierde al redondear y v queda 2.5e-15 m/s por
+  debajo de m g / β: unas 5.6 separaciones de 4.4e-16.
 
 ## 3. Comparación entre lenguajes
 
@@ -26,7 +74,7 @@
 |---|---:|---:|---:|
 | C | — | — | — |
 | Pascal | — | — | — |
-| Fortran | — | — | — |
+| Fortran | 573.885155 | 675.226708 | 7.999998 |
 
 ### Latencia
 
@@ -34,14 +82,47 @@
 |---|---|---:|---:|
 | C | — | — | — |
 | Pascal | — | — | — |
-| Fortran | — | — | — |
+| Fortran | gfortran 16.2.0, `-std=f2008 -O0` | 29.87 | 25.01 |
+| Fortran | gfortran 16.2.0, `-std=f2008 -O2` | 19.14 | 14.28 |
 
-Entorno de medición: — (sistema operativo, procesador, versiones).
+Entorno de medición: Microsoft Windows 11 家庭中文版 (Home China), versión
+10.0.22631; procesador 12th Gen Intel Core i5-12450H (8 núcleos,
+12 hilos); 31.7 GiB de memoria; plan de energía Equilibrado; GNU
+Fortran 16.2.0 de WinLibs (MinGW-W64 x86_64-ucrt-posix-seh). Fortran:
+100 repeticiones por versión después de una llamada de calentamiento,
+medidas con `system_clock` de 64 bits (resolución 0.0001 ms); detalle
+en `resultados/fortran-latencia.md`. Además, quien midió comprobó con
+`Win32_Battery` que el equipo estaba conectado a la corriente; el
+script no registra ese dato.
 
 ## 4. Análisis
 
-Pendiente.
+- **Beta y verificación:** β = 573.885155 kg/s con 25 simulaciones
+  (837 049 pasos RK4); las diferencias con la solución exacta (§2)
+  quedan dentro de la tolerancia de velocidad, la del impacto y el
+  redondeo.
+- **Latencia:** una búsqueda tarda en promedio 19.14 ms con `-O2` y
+  29.87 ms con `-O0`: `-O2` es 1.56 veces más rápida con el promedio y
+  1.60 con la mediana (18.44 ms frente a 29.55 ms). Dividido entre los
+  837 049 pasos RK4, son unos 22.9 ns por paso con `-O2` y 35.7 ns con
+  `-O0`.
+- **Efecto de `-O2`:** `-O2` solo cambia la latencia. Beta, tiempo,
+  distancia, velocidad y contadores son idénticos en todas las cifras
+  impresas con `-O0` y `-O2`, y bit a bit en las 100 repeticiones de
+  cada versión.
+- **Dispersión:** la desviación es de 2.87 ms (9.6 % del promedio) con
+  `-O0` y de 3.28 ms (17.2 %) con `-O2`. Solo 1 repetición con `-O0` y
+  3 con `-O2` superan 1.5 veces la mediana, con máximos de 49.79 y
+  36.05 ms. Como cada repetición hace exactamente el mismo cálculo, la
+  variación viene del entorno; por eso el mínimo y la mediana son las
+  referencias más estables. Quien midió observó que había otros
+  programas abiertos durante la medición.
 
 ## 5. Conclusión
 
-Pendiente.
+Con la versión en Fortran, el algoritmo encontró β ≈ 573.885 kg/s:
+con ese valor, la persona de 80 kg con 50 kg de equipo llega al suelo
+desde 1500 m en 675.23 s, a 7.999998 km/h. El resultado coincide con
+el valor analítico m g / v_obj = 573.885 kg/s dentro de lo que permite
+la tolerancia de 1e-6 m/s. En el entorno descrito, cada búsqueda tarda
+en promedio 19.14 ms compilada con `-O2` y 29.87 ms con `-O0`.
