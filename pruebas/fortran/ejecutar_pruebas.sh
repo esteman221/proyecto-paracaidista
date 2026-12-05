@@ -15,7 +15,7 @@
 # Variables de entorno:
 #   FC : compilador de Fortran (por defecto gfortran).
 #   Las banderas son fijas, las mismas que usa compilar.sh por defecto:
-#   -std=f2008 -Wall -Wextra -pedantic -fcheck=all. Las pruebas deben
+#   -std=f2008 -Wall -Wextra -pedantic -fcheck=all (más -static en Windows). Las pruebas deben
 #   compilar sin advertencias con ellas, así que no se aceptan otras.
 #
 # Aritmética supuesta:
@@ -69,9 +69,11 @@ raiz="$(cd -- "$directorio_script/../.." > /dev/null && pwd)"
 FC="${FC:-gfortran}"
 banderas=(-std=f2008 -Wall -Wextra -pedantic -fcheck=all)
 
-# En Windows (Git Bash/MSYS2/Cygwin) los ejecutables llevan sufijo .exe.
+# En Windows (Git Bash/MSYS2/Cygwin) los ejecutables llevan sufijo .exe y
+# se enlazan con -static, como en compilar.sh, para no depender de las DLL
+# de gfortran que haya en el PATH.
 case "$(uname -s)" in
-   MINGW* | MSYS* | CYGWIN*) sufijo=".exe" ;;
+   MINGW* | MSYS* | CYGWIN*) sufijo=".exe"; banderas+=(-static) ;;
    *) sufijo="" ;;
 esac
 

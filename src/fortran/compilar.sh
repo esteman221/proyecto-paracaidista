@@ -15,7 +15,8 @@
 # Variables de entorno:
 #   FC     : compilador de Fortran (por defecto gfortran).
 #   FFLAGS : banderas de compilación y enlace (por defecto
-#            -std=f2008 -Wall -Wextra -pedantic -fcheck=all).
+#            -std=f2008 -Wall -Wextra -pedantic -fcheck=all, más -static
+#            en Windows).
 #            - Si FFLAGS no está definida o está vacía (FFLAGS=""), se usan
 #              las banderas por defecto; para compilar sin ninguna bandera
 #              no basta con vaciarla.
@@ -60,17 +61,20 @@ directorio_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" > /dev/null && pw
 raiz="$(cd -- "$directorio_script/../.." > /dev/null && pwd)"
 
 FC="${FC:-gfortran}"
-FFLAGS="${FFLAGS:--std=f2008 -Wall -Wextra -pedantic -fcheck=all}"
+# En Windows (Git Bash/MSYS2/Cygwin) los ejecutables llevan sufijo .exe y
+# se enlazan con -static: así no dependen de las DLL de gfortran
+# (libgfortran, libgcc_s_seh), que pueden faltar o venir de otra versión
+# si en el PATH hay otro MinGW antes que el del compilador usado.
+case "$(uname -s)" in
+   MINGW* | MSYS* | CYGWIN*) sufijo=".exe"; enlace=" -static" ;;
+   *) sufijo=""; enlace="" ;;
+esac
+
+FFLAGS="${FFLAGS:--std=f2008 -Wall -Wextra -pedantic -fcheck=all$enlace}"
 
 # Las banderas se separan en palabras una sola vez, en un arreglo, para
 # pasarlas al compilador sin depender de expansiones sin comillas.
 read -r -a banderas <<< "$FFLAGS"
-
-# En Windows (Git Bash/MSYS2/Cygwin) los ejecutables llevan sufijo .exe.
-case "$(uname -s)" in
-   MINGW* | MSYS* | CYGWIN*) sufijo=".exe" ;;
-   *) sufijo="" ;;
-esac
 
 if ! command -v "$FC" > /dev/null 2>&1; then
    echo "Error: no se encontro el compilador '$FC'. Instalelo o indique otro con FC." >&2

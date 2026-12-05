@@ -91,7 +91,8 @@ El script se configura con dos variables de entorno:
 - `FFLAGS`: banderas de compilación y enlace. Por defecto,
   `-std=f2008 -Wall -Wextra -pedantic -fcheck=all`: Fortran 2008
   estricto, advertencias adicionales y comprobaciones en tiempo de
-  ejecución. Si se define y no está vacía, reemplaza a las banderas
+  ejecución. En Windows se agrega `-static` (ver la nota sobre las DLL).
+  Si se define y no está vacía, reemplaza a las banderas
   por defecto; se separa por espacios, sin interpretar comillas.
 
 Para usar otro compilador o agregar optimización:
@@ -270,24 +271,17 @@ hay que revisar la salida de errores.
 
 ### Nota sobre las DLL en Windows
 
-Con las banderas por defecto, `paracaidista.exe` necesita las DLL de
-gfortran, como `libgfortran-5.dll`, que están en su carpeta `bin`:
+En Windows, `compilar.sh`, `ejecutar_pruebas.sh` y `medir.sh` enlazan
+con `-static`, así que los ejecutables no dependen de las DLL de
+gfortran (`libgfortran-5.dll`, `libgcc_s_seh-1.dll`) y funcionan en
+cualquier terminal o computadora.
 
-- WinLibs con winget: `%LOCALAPPDATA%\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin`
-- MSYS2, en una instalación por defecto: `C:\msys64\ucrt64\bin`
-
-Si esa carpeta no está en el PATH, por ejemplo fuera de la terminal
-"MSYS2 UCRT64" o en otra computadora, el programa no llega a pedir los
-datos: Git Bash muestra `error while loading shared libraries` (a
-veces con el nombre de otra DLL) y PowerShell termina con el código
--1073741515 (DLL no encontrada). La alternativa es enlazar de forma
-estática:
-
-```bash
-FFLAGS="-std=f2008 -Wall -Wextra -pedantic -fcheck=all -static" bash src/fortran/compilar.sh
-```
-
-El ejecutable queda más grande, pero no depende de esas DLL.
+Sin `-static` (por ejemplo, con un `FFLAGS` propio que no lo incluya),
+el programa necesita la carpeta `bin` de gfortran en el PATH y que
+ninguna otra carpeta con DLL de MinGW, como la de otro MSYS2, aparezca
+antes. Si falla, el programa termina sin pedir los datos: en PowerShell
+con el código -1073741515 (DLL no encontrada) o -1073741511 (DLL de
+otra versión).
 
 ### Pruebas
 
@@ -301,10 +295,9 @@ bash pruebas/fortran/ejecutar_pruebas.sh
 
 El compilador se elige con `FC`, como en `compilar.sh` (por defecto,
 `gfortran`). Las banderas son siempre las de `compilar.sh` por defecto,
-`-std=f2008 -Wall -Wextra -pedantic -fcheck=all`, porque las pruebas deben
-compilar sin advertencias con ellas. Como el script ejecuta los programas,
-la carpeta `bin` de gfortran debe estar en el PATH (ver la nota sobre las
-DLL). En Windows, ejecútelo desde Git Bash o MSYS2. Las pruebas suponen la
+`-std=f2008 -Wall -Wextra -pedantic -fcheck=all` (más `-static` en
+Windows), porque las pruebas deben compilar sin advertencias con ellas.
+En Windows, ejecútelo desde Git Bash o MSYS2. Las pruebas suponen la
 aritmética de doble precisión que gfortran usa por defecto en x86-64; con
 `-mfpmath=387` o `-ffast-math` algunos casos de desbordamiento y de `NaN`
 cambian de resultado.
@@ -443,7 +436,7 @@ salidas del demo. Esos archivos están versionados: cada ejecución los
 reemplaza.
 
 Después, cada versión se puede ejecutar directamente (en Linux, sin
-`.exe`; en Windows, con la carpeta `bin` de gfortran en el PATH):
+`.exe`):
 
 ```bash
 build/demo-fortran/O2/demo_latencia.exe [masa_persona [masa_equipo [altura [repeticiones]]]]
@@ -474,6 +467,13 @@ La respuesta de la investigación está en `investigacion/RESPUESTA.md`,
 y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
+
+### v0.9.3 — Enlace estático en Windows para Fortran
+
+- `compilar.sh`, `ejecutar_pruebas.sh` y `medir.sh` enlazan con
+  `-static` en Windows: los ejecutables ya no dependen de las DLL de
+  gfortran, que fallaban si otro MSYS2 estaba antes en el PATH.
+- Nota del README sobre las DLL actualizada.
 
 ### v0.9.2 — Instrucciones para asistentes de IA
 

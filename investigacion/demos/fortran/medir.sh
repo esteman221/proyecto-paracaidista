@@ -109,6 +109,15 @@ case "$(uname -s)" in
    *) sistema="otro"; sufijo="" ;;
 esac
 
+# En Windows se enlaza con -static, como en compilar.sh, para no depender
+# de las DLL de gfortran que haya en el PATH. Solo afecta al enlace, no al
+# código que se mide.
+if [ "$sistema" = "windows" ]; then
+   banderas_estrictas+=(-static)
+   banderas_O0+=(-static)
+   banderas_O2+=(-static)
+fi
+
 if ! command -v "$FC" > /dev/null 2>&1; then
    echo "Error: no se encontro el compilador '$FC'. Instalelo o indique otro con FC." >&2
    exit 1
