@@ -475,6 +475,13 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.9.1 — Nota técnica del uso de la IA en Fortran
+
+- `docs/USO-IA-FORTRAN.md`: asistente de programación, plan Claude
+  Pro, desglose de tokens, costo en colones y secuencia de prompts.
+- Prompt inicial del orquestador en
+  `docs/prompts/prompt-orquestador-fortran.md`.
+
 ### v0.9 — Integración de la versión en Fortran
 
 - Integración a `main` de la implementación, las pruebas y el demo
