@@ -475,6 +475,14 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.9.2 — Instrucciones para asistentes de IA
+
+- `AGENTS.md` con las reglas del proyecto para cualquier asistente;
+  `CLAUDE.md`, `GEMINI.md` y `.github/copilot-instructions.md` remiten
+  a él.
+- Skill `orquestar-tarea` para tareas de varios pasos, con una sola
+  revisión independiente.
+
 ### v0.9.1 — Nota técnica del uso de la IA en Fortran
 
 - `docs/USO-IA-FORTRAN.md`: asistente de programación, plan Claude
