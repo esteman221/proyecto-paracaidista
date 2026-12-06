@@ -468,6 +468,20 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.10.0 — Implementación principal en Pascal
+
+- Unidades en `src/pascal/`: `constantes.pas`, `tipos.pas`, `modelo.pas`,
+  `simulacion.pas`, `busqueda.pas`, `validacion.pas`, `entrada_salida.pas`
+  y programa principal `main.pas`.
+- Implementación estructurada en Free Pascal (sin POO), fiel al diseño y a
+  los 8 diagramas Nassi-Schneiderman, con aritmética IEEE 754 de doble
+  precisión (`-Px86_64`) y máscara de excepciones de coma flotante para
+  manejar `Inf` y `NaN`.
+- Script `src/pascal/compilar.sh` (con `.gitattributes` en LF) que compila
+  sin advertencias con `-vewn -Sew -Cr -Co -Ci -Ct`.
+- Verificación del caso de estudio (80 kg, 50 kg, 1500 m): beta =
+  573.885155 kg/s, tiempo = 675.226708 s, velocidad = 7.999998 km/h.
+
 ### v0.9.3 — Enlace estático en Windows para Fortran
 
 - `compilar.sh`, `ejecutar_pruebas.sh` y `medir.sh` enlazan con
