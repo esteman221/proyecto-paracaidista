@@ -468,6 +468,16 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.11.0 — Suite de pruebas en Pascal
+
+- Carpeta `pruebas/pascal/` con las unidades de apoyo `aserciones.pas` y
+  `solucion_analitica.pas`, cinco programas de prueba (`prueba_constantes`,
+  `prueba_modelo`, `prueba_simulacion`, `prueba_busqueda` y
+  `prueba_validacion`), la prueba de integración `prueba_programa.sh`, el
+  ejecutor `ejecutar_pruebas.sh` y `.gitattributes` (LF para `.sh`).
+- 271 verificaciones aprobadas y 0 fallidas, compilando sin advertencias
+  ni notas con `fpc -Px86_64 -vewn -Sew -Cr -Co -Ci -Ct`.
+
 ### v0.10.0 — Implementación principal en Pascal
 
 - Unidades en `src/pascal/`: `constantes.pas`, `tipos.pas`, `modelo.pas`,
