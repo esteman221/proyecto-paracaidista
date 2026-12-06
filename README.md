@@ -466,7 +466,106 @@ repeticion,ms
 La respuesta de la investigación está en `investigacion/RESPUESTA.md`,
 y las mediciones completas, en `investigacion/resultados/`.
 
+## Compilación y uso (Pascal)
+
+### Requisitos
+
+- Free Pascal Compiler (`fpc`), versión 3.2.2 o superior con soporte x86-64
+  (`-Px86_64` en Windows para usar aritmética IEEE 754 de 64 bits en SSE2).
+- Bash para los scripts: Git Bash o MSYS2 en Windows, o Bash en Linux.
+
+### Instalación en Windows
+
+Desde una terminal de PowerShell como Administrador:
+
+```powershell
+winget install -e --id FreePascal.FreePascalCompiler
+```
+
+Después de instalar, abra una terminal nueva y compruebe con `fpc -iV`.
+Si `fpc` no aparece en el PATH, agregue `C:\FPC\3.2.2\bin\i386-win32`.
+
+### Instalación en Linux
+
+En Debian o Ubuntu:
+
+```bash
+sudo apt install fp-compiler
+```
+
+### Compilación con el script
+
+```bash
+bash src/pascal/compilar.sh
+```
+
+Deja el ejecutable `paracaidista` (`paracaidista.exe` en Windows) y los
+archivos `.ppu`/`.o` en `build/pascal/`, que no se versiona. Por defecto
+compila con `-Px86_64 -vewn -Sew -Cr -Co -Ci -Ct` en Windows (y sin
+`-Px86_64` en Linux), tratando advertencias como errores y activando
+comprobaciones de rango, desbordamiento, E/S y pila. Se puede personalizar
+con `FPC` y `FPCFLAGS`.
+
+### Ejecución
+
+Desde la raíz del repositorio:
+
+- Git Bash o MSYS2: `build/pascal/paracaidista.exe`
+- Linux: `build/pascal/paracaidista`
+- PowerShell: `.\build\pascal\paracaidista.exe`
+
+Acepta las mismas entradas, reglas de formato y mensajes de error que la
+versión en Fortran:
+
+```text
+$ printf '80\n50\n1500\n' | build/pascal/paracaidista.exe
+Masa de la persona (kg): Masa del equipo (kg): Altura inicial (m): 
+Resultados
+Coeficiente de resistencia beta:          573.885155 kg/s
+Tiempo hasta el impacto:                  675.226708 s
+Distancia descendida:                    1500.000000 m
+Velocidad de impacto:                       2.222222 m/s
+Velocidad de impacto:                       7.999998 km/h
+```
+
+### Pruebas
+
+```bash
+bash pruebas/pascal/ejecutar_pruebas.sh
+```
+
+Compila sin advertencias ni notas las unidades de `src/pascal/`, los
+módulos de apoyo (`aserciones.pas`, `solucion_analitica.pas`), los cinco
+programas `prueba_*.pas` y el ejecutable principal, ejecutando las 271
+verificaciones (incluyendo `prueba_programa.sh`).
+
+### Demo de latencia
+
+```bash
+bash investigacion/demos/pascal/medir.sh [repeticiones]
+```
+
+Por defecto hace 30 repeticiones (los resultados versionados se generaron
+con 100). Comprueba primero la compilación estricta con una prueba de humo
+de 1 repetición, y luego compila y mide `-O-` y `-O2` sin comprobaciones
+en tiempo de ejecución, dejando `pascal-latencia.md`, `pascal-latencia.csv`,
+`pascal-salida-O0.txt` y `pascal-salida-O2.txt` en `investigacion/resultados/`.
+
 ## Versionamiento
+
+### v0.12.0 — Demo de latencia, resultados y documentación en Pascal
+
+- `investigacion/demos/pascal/`: `estadisticas.pas`, `demo_latencia.pas`
+  (reutilizando `src/pascal/` con reloj de alta resolución de 64 bits),
+  `medir.sh` y `.gitattributes` (LF para `.sh`).
+- Medición con 100 repeticiones en `investigacion/resultados/`
+  (`pascal-latencia.md`, `pascal-latencia.csv`, `pascal-salida-O0.txt`,
+  `pascal-salida-O2.txt`): beta = 573.885155 kg/s, 25 simulaciones y
+  837 049 pasos RK4; latencia promedio de 37.39 ms con `-O-` y 20.13 ms
+  con `-O2`.
+- Filas de Pascal actualizadas en `investigacion/RESPUESTA.md`, sección
+  "Compilación y uso (Pascal)" en `README.md` y nota técnica
+  `docs/USO-IA-PASCAL.md`.
 
 ### v0.11.0 — Suite de pruebas en Pascal
 

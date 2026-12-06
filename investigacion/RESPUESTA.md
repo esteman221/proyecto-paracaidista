@@ -1,6 +1,6 @@
 # Respuesta a la pregunta de investigación
 
-> Pendiente: resultados de C y Pascal y la comparación entre lenguajes.
+> Pendiente: resultados de C y la comparación final entre los tres lenguajes en un mismo equipo.
 
 ## 1. Valor de beta encontrado
 
@@ -73,7 +73,7 @@ Causa de cada diferencia:
 | Lenguaje | Beta (kg/s) | Tiempo (s) | Velocidad (km/h) |
 |---|---:|---:|---:|
 | C | — | — | — |
-| Pascal | — | — | — |
+| Pascal | 573.885155 | 675.226708 | 7.999998 |
 | Fortran | 573.885155 | 675.226708 | 7.999998 |
 
 ### Latencia
@@ -81,19 +81,31 @@ Causa de cada diferencia:
 | Lenguaje | Compilador y opciones | Latencia promedio (ms) | Latencia mínima (ms) |
 |---|---|---:|---:|
 | C | — | — | — |
-| Pascal | — | — | — |
+| Pascal | Free Pascal 3.2.2, `-Px86_64 -O-` | 37.39 | 34.27 |
+| Pascal | Free Pascal 3.2.2, `-Px86_64 -O2` | 20.13 | 18.87 |
 | Fortran | gfortran 16.2.0, `-std=f2008 -O0` | 29.87 | 25.01 |
 | Fortran | gfortran 16.2.0, `-std=f2008 -O2` | 19.14 | 14.28 |
 
-Entorno de medición: Microsoft Windows 11 家庭中文版 (Home China), versión
-10.0.22631; procesador 12th Gen Intel Core i5-12450H (8 núcleos,
-12 hilos); 31.7 GiB de memoria; plan de energía Equilibrado; GNU
-Fortran 16.2.0 de WinLibs (MinGW-W64 x86_64-ucrt-posix-seh). Fortran:
-100 repeticiones por versión después de una llamada de calentamiento,
-medidas con `system_clock` de 64 bits (resolución 0.0001 ms); detalle
-en `resultados/fortran-latencia.md`. Además, quien midió comprobó con
-`Win32_Battery` que el equipo estaba conectado a la corriente; el
-script no registra ese dato.
+Entornos de medición:
+
+- **Fortran:** Microsoft Windows 11 家庭中文版 (Home China), versión
+  10.0.22631; procesador 12th Gen Intel Core i5-12450H (8 núcleos,
+  12 hilos); 31.7 GiB de memoria; plan de energía Equilibrado; GNU
+  Fortran 16.2.0 de WinLibs (MinGW-W64 x86_64-ucrt-posix-seh). 100
+  repeticiones por versión después de una llamada de calentamiento,
+  medidas con `system_clock` de 64 bits (resolución 0.0001 ms); detalle
+  en `resultados/fortran-latencia.md`. Además, quien midió comprobó con
+  `Win32_Battery` que el equipo estaba conectado a la corriente; el
+  script no registra ese dato.
+- **Pascal:** Microsoft Windows 10 Pro, versión 10.0.19045; procesador
+  AMD Ryzen 5 5600G with Radeon Graphics (6 núcleos, 12 hilos); 15.8 GiB
+  de memoria; plan de energía Equilibrado; Free Pascal 3.2.2 (`-Px86_64`,
+  Win64 x86-64). 100 repeticiones por versión después de una llamada de
+  calentamiento, medidas con `QueryPerformanceCounter` de 64 bits
+  (resolución 0.0001 ms); detalle en `resultados/pascal-latencia.md`.
+  Al haberse medido en equipos distintos, las latencias de Pascal y
+  Fortran no son directamente comparables entre sí hasta ejecutarse en
+  el mismo hardware.
 
 ## 4. Análisis
 
@@ -117,6 +129,16 @@ script no registra ese dato.
   variación viene del entorno; por eso el mínimo y la mediana son las
   referencias más estables. Quien midió observó que había otros
   programas abiertos durante la medición.
+
+- **Pascal:** obtiene exactamente los mismos resultados numéricos que
+  Fortran en todas las cifras impresas (`beta = 573.885154724 kg/s`,
+  `t = 675.226708140 s`, `v = 2.222221623093 m/s`, 25 simulaciones y
+  837 049 pasos RK4), tanto con `-O-` como con `-O2` y en las 100
+  repeticiones. En su entorno, `-O2` promedia 20.13 ms (mediana 19.47 ms,
+  mínimo 18.87 ms, desviación 1.38 ms) frente a 37.39 ms con `-O-`
+  (mediana 36.40 ms, mínimo 34.27 ms, desviación 2.84 ms): `-O2` es
+  1.86 veces más rápida en promedio (unos 24.0 ns por paso RK4 con
+  `-O2` y 44.7 ns con `-O-`).
 
 ## 5. Conclusión
 
