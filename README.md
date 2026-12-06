@@ -553,6 +553,14 @@ en tiempo de ejecución, dejando `pascal-latencia.md`, `pascal-latencia.csv`,
 
 ## Versionamiento
 
+
+### v0.12.2 — Datos de suscripción y prompts en USO-IA-PASCAL
+
+- `docs/USO-IA-PASCAL.md` completado con la suscripción Google AI Pro
+  (descuento estudiantil, ₡2 600 mensuales; ₡86.67 proporcionales a 1 día
+  de uso) y la secuencia completa de prompts, incluida la revisión
+  independiente de la Etapa 4.
+
 ### v0.12.1 — Correcciones tras la revisión independiente en Pascal
 
 - Constantes tipadas declaradas inmutables (`{$J-}`) en `constantes.pas`,
