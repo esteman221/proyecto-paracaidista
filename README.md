@@ -553,6 +553,18 @@ en tiempo de ejecución, dejando `pascal-latencia.md`, `pascal-latencia.csv`,
 
 ## Versionamiento
 
+### v0.12.1 — Correcciones tras la revisión independiente en Pascal
+
+- Constantes tipadas declaradas inmutables (`{$J-}`) en `constantes.pas`,
+  `estadisticas.pas` y `demo_latencia.pas`, y eliminación de `largo_motivo`
+  sin uso en `constantes.pas`.
+- En `entrada_salida.pas`: manejo exacto de líneas CRLF de 255 caracteres
+  útiles en `capturar_entrada` y desempate por orden de magnitud efectivo
+  entre desbordamiento y subdesbordamiento en `convertir_texto_a_real`.
+- Comentario de dependencias corregido en `src/pascal/compilar.sh`,
+  encabezados de subprograma completados en el demo y salida natural con
+  `ExitCode := 1` en `demo_latencia.pas`.
+
 ### v0.12.0 — Demo de latencia, resultados y documentación en Pascal
 
 - `investigacion/demos/pascal/`: `estadisticas.pas`, `demo_latencia.pas`

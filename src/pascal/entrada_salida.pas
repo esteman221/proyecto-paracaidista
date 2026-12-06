@@ -130,6 +130,7 @@ procedure convertir_texto_a_real(
 var
   limpio, minusculas, normalizado: String;
   pos_actual, largo, codigo: LongInt;
+  orden_mantisa, valor_exp, orden_total: Int64;
   negativo, signo_exp_negativo: Boolean;
   tiene_digitos_mantisa, tiene_digito_no_cero: Boolean;
   tiene_punto, tiene_exponente, tiene_digitos_exp: Boolean;
@@ -168,6 +169,8 @@ begin
     begin
       { Caso 2: numero real en formato decimal o cientifico. }
       pos_actual := 1;
+      orden_mantisa := 0;
+      valor_exp := 0;
       negativo := False;
       signo_exp_negativo := False;
       tiene_digitos_mantisa := False;
@@ -184,15 +187,32 @@ begin
         Inc(pos_actual);
       end;
 
-      { Mantisa: digitos y a lo sumo un punto decimal. }
+      { Mantisa: digitos y a lo sumo un punto decimal. Se calcula ademas el
+        orden de magnitud de la mantisa (potencia de 10 del primer digito no
+        cero) para distinguir con exactitud desbordamiento de subdesbordamiento
+        si Val falla sobre una sintaxis valida. }
       while (pos_actual <= largo) and sintaxis_valida and (not tiene_exponente) do
       begin
         ch := limpio[pos_actual];
         if (ch >= '0') and (ch <= '9') then
         begin
           tiene_digitos_mantisa := True;
-          if ch <> '0' then
-            tiene_digito_no_cero := True;
+          if not tiene_punto then
+          begin
+            if tiene_digito_no_cero then
+              Inc(orden_mantisa)
+            else if ch <> '0' then
+            begin
+              tiene_digito_no_cero := True;
+              orden_mantisa := 0;
+            end;
+          end
+          else if not tiene_digito_no_cero then
+          begin
+            Dec(orden_mantisa);
+            if ch <> '0' then
+              tiene_digito_no_cero := True;
+          end;
           Inc(pos_actual);
         end
         else if (ch = '.') and (not tiene_punto) then
@@ -225,6 +245,8 @@ begin
           if (ch >= '0') and (ch <= '9') then
           begin
             tiene_digitos_exp := True;
+            if valor_exp < 1000000 then
+              valor_exp := valor_exp * 10 + (Ord(ch) - Ord('0'));
             Inc(pos_actual);
           end
           else
@@ -253,8 +275,13 @@ begin
         else
         begin
           { La sintaxis es valida; Val falla solo por desbordamiento o
-            subdesbordamiento de Double (ej. 1e999 o 1e-999). }
-          if (not tiene_digito_no_cero) or (tiene_exponente and signo_exp_negativo) then
+            subdesbordamiento de Double. El orden efectivo decide el caso. }
+          if signo_exp_negativo then
+            orden_total := orden_mantisa - valor_exp
+          else
+            orden_total := orden_mantisa + valor_exp;
+
+          if (not tiene_digito_no_cero) or (orden_total < 0) then
             valor := 0.0
           else if negativo then
             valor := NegInfinity
@@ -321,8 +348,10 @@ begin
         fin_linea := True
       else if not desbordada then
       begin
+        { Se permite un caracter extra temporal (largo_entrada) para que un CR
+          final de CRLF en una linea de 255 caracteres utiles no la rechace. }
         Inc(leidos);
-        if leidos < largo_entrada then
+        if leidos <= largo_entrada then
           buffer := buffer + ch
         else
           desbordada := True;
@@ -335,18 +364,22 @@ begin
       if (Length(buffer) > 0) and (buffer[Length(buffer)] = #13) then
         SetLength(buffer, Length(buffer) - 1);
 
-      { Descartar todos los BOM UTF-8 iniciales consecutivos. }
-      hay_bom := (Length(buffer) >= Length(marca_bom))
-                 and (Copy(buffer, 1, Length(marca_bom)) = marca_bom);
-      while hay_bom do
+      { Rechazar si la linea util tiene largo_entrada caracteres o mas. }
+      if Length(buffer) < largo_entrada then
       begin
-        Delete(buffer, 1, Length(marca_bom));
+        { Descartar todos los BOM UTF-8 iniciales consecutivos. }
         hay_bom := (Length(buffer) >= Length(marca_bom))
                    and (Copy(buffer, 1, Length(marca_bom)) = marca_bom);
-      end;
+        while hay_bom do
+        begin
+          Delete(buffer, 1, Length(marca_bom));
+          hay_bom := (Length(buffer) >= Length(marca_bom))
+                     and (Copy(buffer, 1, Length(marca_bom)) = marca_bom);
+        end;
 
-      texto := buffer;
-      capturada := True;
+        texto := buffer;
+        capturada := True;
+      end;
     end;
   end;
 end;

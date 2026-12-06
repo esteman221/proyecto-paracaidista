@@ -24,7 +24,7 @@
   ============================================================================= }
 program demo_latencia;
 
-{$mode objfpc}{$H+}
+{$mode objfpc}{$H+}{$J-}
 
 uses
   {$IFDEF WINDOWS}
@@ -93,6 +93,16 @@ begin
 end;
 {$ENDIF}
 
+{ -----------------------------------------------------------------------------
+  es_entero_en_rango
+
+  Proposito:
+    Decidir si un Double representa exactamente un entero en [inferior, superior].
+  Entradas:
+    valor : numero real convertido; inferior, superior : limites enteros.
+  Salida:
+    Verdadero solo si valor es finito, esta en el rango y no tiene parte fraccionaria.
+  ----------------------------------------------------------------------------- }
 function es_entero_en_rango(const valor: Double; const inferior, superior: LongInt): Boolean;
 var
   aceptado: Boolean;
@@ -105,6 +115,17 @@ begin
   es_entero_en_rango := aceptado;
 end;
 
+{ -----------------------------------------------------------------------------
+  leer_argumentos
+
+  Proposito:
+    Leer y convertir los argumentos opcionales de la linea de comandos
+    (masa_persona, masa_equipo, altura, repeticiones), usando valores por
+    defecto para los ausentes.
+  Salidas:
+    masa_persona, masa_equipo (kg), altura (m), repeticiones (entero),
+    correctos (Boolean) y mensaje de error si correctos es falso.
+  ----------------------------------------------------------------------------- }
 procedure leer_argumentos(
   out masa_persona, masa_equipo, altura: Double;
   out repeticiones: LongInt;
@@ -177,6 +198,10 @@ begin
   altura := valores[3];
 end;
 
+{ -----------------------------------------------------------------------------
+  reales_identicos
+    Compara dos valores Double bit a bit mediante su representacion de 64 bits.
+  ----------------------------------------------------------------------------- }
 function reales_identicos(const a, b: Double): Boolean;
 var
   bits_a, bits_b: QWord;
@@ -188,6 +213,10 @@ begin
   reales_identicos := bits_a = bits_b;
 end;
 
+{ -----------------------------------------------------------------------------
+  resultados_identicos
+    Comprueba si dos registros resultado_busqueda coinciden en todos sus campos.
+  ----------------------------------------------------------------------------- }
 function resultados_identicos(const a, b: resultado_busqueda): Boolean;
 begin
   resultados_identicos := (a.exito = b.exito)
@@ -201,6 +230,18 @@ begin
                           and (a.pasos_rk4 = b.pasos_rk4);
 end;
 
+{ -----------------------------------------------------------------------------
+  medir_latencia
+
+  Proposito:
+    Ejecutar buscar_beta N veces midiendo cada llamada por separado en ms y
+    contar cuantas repeticiones difieren de la referencia de calentamiento.
+  Entradas:
+    masa (kg), altura (m), objetivo (m/s), configuracion, referencia y tasa
+    del reloj (cuentas/s).
+  Salidas:
+    tiempos_ms (arreglo de tiempos en ms) y distintas (contador de diferencias).
+  ----------------------------------------------------------------------------- }
 procedure medir_latencia(
   const masa, altura, objetivo: Double;
   const configuracion: configuracion_numerica;
@@ -230,6 +271,11 @@ begin
   end;
 end;
 
+{ -----------------------------------------------------------------------------
+  formatear_real / escribir_texto / escribir_real / escribir_entero
+    Auxiliares de formato ASCII ("clave = valor") independientes de la
+    configuracion regional del sistema.
+  ----------------------------------------------------------------------------- }
 function formatear_real(const valor: Double; const decimales: LongInt): String;
 var
   fs: TFormatSettings;
@@ -276,6 +322,11 @@ begin
   escribir_texto(clave, IntToStr(valor));
 end;
 
+{ -----------------------------------------------------------------------------
+  mostrar_caso / mostrar_resultado / mostrar_medicion / mostrar_uso
+    Presentan en salida estandar el encabezado, resultado de calentamiento,
+    estadisticas y bloque CSV; mostrar_uso escribe la ayuda en StdErr.
+  ----------------------------------------------------------------------------- }
 procedure mostrar_caso(
   const masa_persona, masa_equipo, masa_total, altura, objetivo: Double;
   const configuracion: configuracion_numerica
@@ -450,6 +501,6 @@ begin
   begin
     Flush(Output);
     Flush(StdErr);
-    Halt(1);
+    ExitCode := 1;
   end;
 end.

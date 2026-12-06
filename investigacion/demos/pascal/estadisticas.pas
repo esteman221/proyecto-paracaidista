@@ -16,7 +16,7 @@
   ============================================================================= }
 unit estadisticas;
 
-{$mode objfpc}{$H+}
+{$mode objfpc}{$H+}{$J-}
 
 interface
 
@@ -42,6 +42,15 @@ implementation
 
 { -----------------------------------------------------------------------------
   media
+
+  Proposito:
+    Calcular el promedio aritmetico de los valores (suma / n).
+  Entradas:
+    valores : arreglo de mediciones (en ms).
+  Salida:
+    Media de los valores en ms; 0.0 si el arreglo esta vacio.
+  Precondiciones:
+    Ninguna.
   ----------------------------------------------------------------------------- }
 function media(const valores: arreglo_reales): Double;
 var
@@ -61,6 +70,15 @@ end;
 
 { -----------------------------------------------------------------------------
   minimo
+
+  Proposito:
+    Obtener el menor valor del arreglo de mediciones.
+  Entradas:
+    valores : arreglo de mediciones (en ms).
+  Salida:
+    Valor minimo en ms; 0.0 si el arreglo esta vacio.
+  Precondiciones:
+    Ninguna.
   ----------------------------------------------------------------------------- }
 function minimo(const valores: arreglo_reales): Double;
 var
@@ -83,6 +101,15 @@ end;
 
 { -----------------------------------------------------------------------------
   maximo
+
+  Proposito:
+    Obtener el mayor valor del arreglo de mediciones.
+  Entradas:
+    valores : arreglo de mediciones (en ms).
+  Salida:
+    Valor maximo en ms; 0.0 si el arreglo esta vacio.
+  Precondiciones:
+    Ninguna.
   ----------------------------------------------------------------------------- }
 function maximo(const valores: arreglo_reales): Double;
 var

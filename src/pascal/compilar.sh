@@ -22,7 +22,7 @@
 #
 # Dependencias entre unidades:
 #   constantes -> tipos -> modelo -> simulacion -> busqueda
-#   constantes -> validacion
+#   validacion (solo usa Math)
 #   constantes, tipos -> entrada_salida
 #   constantes, tipos, validacion, entrada_salida, busqueda -> main
 #
