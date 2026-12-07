@@ -18,12 +18,13 @@ con programación estructurada, en **C, Pascal y Fortran**.
 | Parte | Estado |
 |---|---|
 | Modelo, diseño y diagramas (`docs/`) | Terminados |
-| Fortran (`src/fortran/`, `pruebas/fortran/`, `investigacion/demos/fortran/`) | Terminado (v0.6 – v0.9.1) |
-| C (`src/c/`) | Pendiente |
-| Pascal (`src/pascal/`) | Pendiente |
+| Fortran (`src/fortran/`, `pruebas/fortran/`, `investigacion/demos/fortran/`) | Terminado (v0.6 – v0.9.3) |
+| C (`src/c/`, `pruebas/c/`, `investigacion/demos/c/`) | Terminado (v0.10 (C) – v0.13.1 (C)) |
+| Pascal (`src/pascal/`, `pruebas/pascal/`, `investigacion/demos/pascal/`) | Terminado (v0.10.0 (Pascal) – v0.12.2 (Pascal)) |
+| Comparación de latencia en un mismo equipo | Pendiente |
 
-Caso de estudio: 80 kg + 50 kg, 1500 m, objetivo 8 km/h. Resultado de
-referencia en Fortran: beta = 573.885155 kg/s. Beta lo encuentra el
+Caso de estudio: 80 kg + 50 kg, 1500 m, objetivo 8 km/h. Los tres
+lenguajes obtienen beta = 573.885155 kg/s. Beta lo encuentra el
 algoritmo: **nunca** se escribe en el código.
 
 ## Fuentes de verdad (léelas antes de programar)
@@ -35,8 +36,8 @@ algoritmo: **nunca** se escribe en el código.
   plantilla obligatoria: la estructura de control debe corresponder.
 - `docs/Proyecto_2026-2-1_(...).docx`: el enunciado.
 - `investigacion/README.md` e `investigacion/RESPUESTA.md`.
-- La implementación en Fortran es la referencia de cómo se interpretó
-  el diseño (decisiones comentadas en el código).
+- Las implementaciones existentes (Fortran, C y Pascal) muestran cómo
+  se interpretó el diseño (decisiones comentadas en el código).
 
 **No modifiques** el modelo, el diseño ni los diagramas. Si encuentras
 un error o una contradicción, anótalo y repórtalo al usuario.
@@ -61,19 +62,20 @@ un error o una contradicción, anótalo y repórtalo al usuario.
 - Compila sin advertencias con las banderas estrictas del lenguaje.
 - Las demos reutilizan los módulos de `src/`; no los copian.
 
-## Fortran (ya implementado)
+## Compilar, probar y medir
 
-Requiere gfortran (Fortran 2008). Detalles en el `README.md`, sección
-"Compilación y uso (Fortran)".
+Cada lenguaje tiene los mismos tres scripts (Bash). Requisitos y
+detalles en las secciones "Compilación y uso (C)", "(Fortran)" y
+"(Pascal)" del `README.md`.
 
-```bash
-bash src/fortran/compilar.sh                       # programa principal
-bash pruebas/fortran/ejecutar_pruebas.sh           # 271 verificaciones
-bash investigacion/demos/fortran/medir.sh 30       # latencia; sobrescribe investigacion/resultados/
-```
+| Lenguaje | Compilador | Programa | Pruebas | Latencia |
+|---|---|---|---|---|
+| C | gcc (C11) | `src/c/compilar.sh` | `pruebas/c/ejecutar_pruebas.sh` | `investigacion/demos/c/medir.sh` |
+| Fortran | gfortran (F2008) | `src/fortran/compilar.sh` | `pruebas/fortran/ejecutar_pruebas.sh` | `investigacion/demos/fortran/medir.sh` |
+| Pascal | Free Pascal (`fpc`) | `src/pascal/compilar.sh` | `pruebas/pascal/ejecutar_pruebas.sh` | `investigacion/demos/pascal/medir.sh` |
 
-En Windows, si `gfortran` no está en el PATH de la shell, agrega la
-carpeta `bin` de gfortran (WinLibs o MSYS2 UCRT64). No ejecutes
+Se ejecutan con `bash <script>`. En Windows, si el compilador no está
+en el PATH de la shell, agrega su carpeta `bin`. No ejecutes
 `medir.sh` salvo que se pida medir: reemplaza resultados versionados.
 
 ## Git y versionamiento
@@ -81,7 +83,10 @@ carpeta `bin` de gfortran (WinLibs o MSYS2 UCRT64). No ejecutes
 - No trabajes directamente en `main`: usa ramas (`feature/<tema>`).
 - Commits pequeños y atómicos; cada uno compila y pasa sus pruebas.
 - Mensaje: `vX.Y.Z — Título breve en español` (raya larga U+2014, con
-  espacios). Ejemplo: `v0.10.1 — Módulo de constantes en C`.
+  espacios). Ejemplo: `v0.15 — Comparación de latencia en un mismo equipo`.
+- Si dos lenguajes o temas se trabajan en paralelo con la misma
+  numeración, agrega el tema entre paréntesis después de la versión,
+  en el commit y en el README: `### v0.10 (C) — Constantes y tipos en C`.
 - Cada commit agrega su entrada en la sección "Versionamiento" del
   `README.md`, **arriba** de la más reciente, con el formato
   `### vX.Y.Z — Título`, línea en blanco y viñetas cortas. Sin viñetas
@@ -97,7 +102,8 @@ carpeta `bin` de gfortran (WinLibs o MSYS2 UCRT64). No ejecutes
 ## Uso de la IA
 
 Cada integrante documenta su propio uso de la IA en `docs/USO-IA-*.md`
-(ejemplos: `USO-IA-P1.md`, `USO-IA-FORTRAN.md`). El enunciado pide:
+(ejemplos: `USO-IA-P1.md`, `USO-IA-C.md`, `USO-IA-FORTRAN.md`,
+`USO-IA-PASCAL.md`). El enunciado pide:
 nombre del asistente de programación, si fue versión libre o con
 suscripción (con desglose de tokens y costo en colones), justificación
 si se usan varios asistentes y la secuencia de prompts. Los prompts
@@ -105,8 +111,8 @@ largos se guardan en `docs/prompts/`.
 
 ## Tareas de varios pasos
 
-Para tareas grandes (por ejemplo, implementar C o Pascal) sigue el
-procedimiento de `.claude/skills/orquestar-tarea/SKILL.md`: exploración,
+Para tareas grandes (por ejemplo, la comparación en un mismo equipo)
+sigue el procedimiento de `.claude/skills/orquestar-tarea/SKILL.md`: exploración,
 plan aprobado por el usuario, implementación en commits pequeños, **una
 sola revisión** independiente y reporte final. Si tu herramienta no
 tiene subagentes, haz las mismas fases tú mismo, en orden.

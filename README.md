@@ -578,21 +578,176 @@ repeticion,ms
 La respuesta de la investigación está en `investigacion/RESPUESTA.md`,
 y las mediciones completas, en `investigacion/resultados/`.
 
+## Compilación y uso (Pascal)
+
+### Requisitos
+
+- Free Pascal Compiler (`fpc`), versión 3.2.2 o superior con soporte x86-64
+  (`-Px86_64` en Windows para usar aritmética IEEE 754 de 64 bits en SSE2).
+- Bash para los scripts: Git Bash o MSYS2 en Windows, o Bash en Linux.
+
+### Instalación en Windows
+
+Desde una terminal de PowerShell como Administrador:
+
+```powershell
+winget install -e --id FreePascal.FreePascalCompiler
+```
+
+Después de instalar, abra una terminal nueva y compruebe con `fpc -iV`.
+Si `fpc` no aparece en el PATH, agregue `C:\FPC\3.2.2\bin\i386-win32`.
+
+### Instalación en Linux
+
+En Debian o Ubuntu:
+
+```bash
+sudo apt install fp-compiler
+```
+
+### Compilación con el script
+
+```bash
+bash src/pascal/compilar.sh
+```
+
+Deja el ejecutable `paracaidista` (`paracaidista.exe` en Windows) y los
+archivos `.ppu`/`.o` en `build/pascal/`, que no se versiona. Por defecto
+compila con `-Px86_64 -vewn -Sew -Cr -Co -Ci -Ct` en Windows (y sin
+`-Px86_64` en Linux), tratando advertencias como errores y activando
+comprobaciones de rango, desbordamiento, E/S y pila. Se puede personalizar
+con `FPC` y `FPCFLAGS`.
+
+### Ejecución
+
+Desde la raíz del repositorio:
+
+- Git Bash o MSYS2: `build/pascal/paracaidista.exe`
+- Linux: `build/pascal/paracaidista`
+- PowerShell: `.\build\pascal\paracaidista.exe`
+
+Acepta las mismas entradas, reglas de formato y mensajes de error que la
+versión en Fortran:
+
+```text
+$ printf '80\n50\n1500\n' | build/pascal/paracaidista.exe
+Masa de la persona (kg): Masa del equipo (kg): Altura inicial (m): 
+Resultados
+Coeficiente de resistencia beta:          573.885155 kg/s
+Tiempo hasta el impacto:                  675.226708 s
+Distancia descendida:                    1500.000000 m
+Velocidad de impacto:                       2.222222 m/s
+Velocidad de impacto:                       7.999998 km/h
+```
+
+### Pruebas
+
+```bash
+bash pruebas/pascal/ejecutar_pruebas.sh
+```
+
+Compila sin advertencias ni notas las unidades de `src/pascal/`, los
+módulos de apoyo (`aserciones.pas`, `solucion_analitica.pas`), los cinco
+programas `prueba_*.pas` y el ejecutable principal, ejecutando las 271
+verificaciones (incluyendo `prueba_programa.sh`).
+
+### Demo de latencia
+
+```bash
+bash investigacion/demos/pascal/medir.sh [repeticiones]
+```
+
+Por defecto hace 30 repeticiones (los resultados versionados se generaron
+con 100). Comprueba primero la compilación estricta con una prueba de humo
+de 1 repetición, y luego compila y mide `-O-` y `-O2` sin comprobaciones
+en tiempo de ejecución, dejando `pascal-latencia.md`, `pascal-latencia.csv`,
+`pascal-salida-O0.txt` y `pascal-salida-O2.txt` en `investigacion/resultados/`.
+
 ## Versionamiento
 
-### v0.13.1 — Costo del plan estudiantil en USO-IA-C
+### v0.14.1 — Versiones de C y Pascal identificadas por lenguaje
+
+- Las entradas de C y de Pascal llevan el lenguaje entre paréntesis
+  (por ejemplo `v0.10 (C)` y `v0.10.0 (Pascal)`), porque ambas se
+  numeraron en paralelo desde v0.10.
+- `AGENTS.md` actualizado: C y Pascal terminados, sus comandos y la
+  regla del paréntesis para trabajos en paralelo.
+
+### v0.14 — Integración de la versión en Pascal
+
+- Integración de Pascal con `main`, que ya tenía C.
+- Conflictos resueltos en el README y en `investigacion/RESPUESTA.md`:
+  se conservan las filas y entradas de C y de Pascal.
+
+### v0.12.2 (Pascal) — Datos de suscripción y prompts en USO-IA-PASCAL
+
+- `docs/USO-IA-PASCAL.md` completado con la suscripción Google AI Pro
+  (descuento estudiantil, ₡2 600 mensuales; ₡86.67 proporcionales a 1 día
+  de uso) y la secuencia completa de prompts, incluida la revisión
+  independiente de la Etapa 4.
+
+### v0.12.1 (Pascal) — Correcciones tras la revisión independiente en Pascal
+
+- Constantes tipadas declaradas inmutables (`{$J-}`) en `constantes.pas`,
+  `estadisticas.pas` y `demo_latencia.pas`, y eliminación de `largo_motivo`
+  sin uso en `constantes.pas`.
+- En `entrada_salida.pas`: manejo exacto de líneas CRLF de 255 caracteres
+  útiles en `capturar_entrada` y desempate por orden de magnitud efectivo
+  entre desbordamiento y subdesbordamiento en `convertir_texto_a_real`.
+- Comentario de dependencias corregido en `src/pascal/compilar.sh`,
+  encabezados de subprograma completados en el demo y salida natural con
+  `ExitCode := 1` en `demo_latencia.pas`.
+
+### v0.12.0 (Pascal) — Demo de latencia, resultados y documentación en Pascal
+
+- `investigacion/demos/pascal/`: `estadisticas.pas`, `demo_latencia.pas`
+  (reutilizando `src/pascal/` con reloj de alta resolución de 64 bits),
+  `medir.sh` y `.gitattributes` (LF para `.sh`).
+- Medición con 100 repeticiones en `investigacion/resultados/`
+  (`pascal-latencia.md`, `pascal-latencia.csv`, `pascal-salida-O0.txt`,
+  `pascal-salida-O2.txt`): beta = 573.885155 kg/s, 25 simulaciones y
+  837 049 pasos RK4; latencia promedio de 37.39 ms con `-O-` y 20.13 ms
+  con `-O2`.
+- Filas de Pascal actualizadas en `investigacion/RESPUESTA.md`, sección
+  "Compilación y uso (Pascal)" en `README.md` y nota técnica
+  `docs/USO-IA-PASCAL.md`.
+
+### v0.11.0 (Pascal) — Suite de pruebas en Pascal
+
+- Carpeta `pruebas/pascal/` con las unidades de apoyo `aserciones.pas` y
+  `solucion_analitica.pas`, cinco programas de prueba (`prueba_constantes`,
+  `prueba_modelo`, `prueba_simulacion`, `prueba_busqueda` y
+  `prueba_validacion`), la prueba de integración `prueba_programa.sh`, el
+  ejecutor `ejecutar_pruebas.sh` y `.gitattributes` (LF para `.sh`).
+- 271 verificaciones aprobadas y 0 fallidas, compilando sin advertencias
+  ni notas con `fpc -Px86_64 -vewn -Sew -Cr -Co -Ci -Ct`.
+
+### v0.10.0 (Pascal) — Implementación principal en Pascal
+
+- Unidades en `src/pascal/`: `constantes.pas`, `tipos.pas`, `modelo.pas`,
+  `simulacion.pas`, `busqueda.pas`, `validacion.pas`, `entrada_salida.pas`
+  y programa principal `main.pas`.
+- Implementación estructurada en Free Pascal (sin POO), fiel al diseño y a
+  los 8 diagramas Nassi-Schneiderman, con aritmética IEEE 754 de doble
+  precisión (`-Px86_64`) y máscara de excepciones de coma flotante para
+  manejar `Inf` y `NaN`.
+- Script `src/pascal/compilar.sh` (con `.gitattributes` en LF) que compila
+  sin advertencias con `-vewn -Sew -Cr -Co -Ci -Ct`.
+- Verificación del caso de estudio (80 kg, 50 kg, 1500 m): beta =
+  573.885155 kg/s, tiempo = 675.226708 s, velocidad = 7.999998 km/h.
+### v0.13.1 (C) — Costo del plan estudiantil en USO-IA-C
 
 - `docs/USO-IA-C.md`: registra el plan para estudiantes de ₡2 600
   mensuales (proporcional de ₡86.67 para 1 día) y aclara que la
   interfaz no expone el contador de tokens por conversación.
 
-### v0.13 — Documento de uso de la IA en C
+### v0.13 (C) — Documento de uso de la IA en C
 
 - `docs/USO-IA-C.md`: registro del asistente, modelos usados,
   justificación del cambio de modelo, subagentes delegados y secuencia
   de prompts de la versión en C.
 
-### v0.12 — Suite de pruebas en C
+### v0.12 (C) — Suite de pruebas en C
 
 - `pruebas/c/`: módulos de apoyo (`aserciones`, `solucion_analitica`),
   pruebas unitarias (`prueba_constantes`, `prueba_modelo`,
@@ -602,7 +757,7 @@ y las mediciones completas, en `investigacion/resultados/`.
   con las banderas estrictas de C11.
 - Subsección "Pruebas" agregada en `README.md`.
 
-### v0.11 — Demo de latencia e investigación en C
+### v0.11 (C) — Demo de latencia e investigación en C
 
 - `investigacion/demos/c/demo_latencia.c`, `estadisticas.h/.c`,
   `medir.sh` y `.gitattributes`: demo de latencia en C11 reutilizando
@@ -612,13 +767,13 @@ y las mediciones completas, en `investigacion/resultados/`.
 - Actualización de `investigacion/RESPUESTA.md` y `README.md` con los
   resultados y uso del demo en C.
 
-### v0.10.7 — Instrucciones de compilación y uso en C
+### v0.10.7 (C) — Instrucciones de compilación y uso en C
 
 - Sección "Compilación y uso (C)" en `README.md` con requisitos,
   instalación, compilación con `src/c/compilar.sh` y manual, y uso
   del ejecutable.
 
-### v0.10.6 — Programa principal y script de compilación en C
+### v0.10.6 (C) — Programa principal y script de compilación en C
 
 - `src/c/main.c`: programa principal que solo coordina lectura,
   validación, búsqueda y salida (diagrama 01, código de salida 0).
@@ -627,7 +782,7 @@ y las mediciones completas, en `investigacion/resultados/`.
 - Verificado con el caso de estudio (`80`, `50`, `1500` -> `beta =
   573.885155 kg/s`) y casos de error.
 
-### v0.10.5 — Entrada y salida en C
+### v0.10.5 (C) — Entrada y salida en C
 
 - `src/c/entrada_salida.h` y `src/c/entrada_salida.c`:
   `convertir_texto_a_real`, `leer_datos`, `mostrar_resultados` y
@@ -635,30 +790,30 @@ y las mediciones completas, en `investigacion/resultados/`.
 - Conversión estricta con tolerancia a BOM UTF-8 y CRLF, exponentes
   `e`/`E`/`d`/`D`, rechazo de hexadecimales y signos fuera de lugar.
 
-### v0.10.4 — Validación de datos en C
+### v0.10.4 (C) — Validación de datos en C
 
 - `src/c/validacion.h` y `src/c/validacion.c`: función
   `validar_datos` (diagrama 07) con comprobación de finitud, signos y
   desbordamiento en la suma de masas.
 
-### v0.10.3 — Búsqueda de beta en C
+### v0.10.3 (C) — Búsqueda de beta en C
 
 - `src/c/busqueda.h` y `src/c/busqueda.c`: función `buscar_beta`
   (diagrama 06) con viabilidad en caída libre, expansión del límite
   superior y bisección.
 
-### v0.10.2 — Simulación de la caída en C
+### v0.10.2 (C) — Simulación de la caída en C
 
 - `src/c/simulacion.h` y `src/c/simulacion.c`: `refinar_impacto` y
   `simular_caida` (diagramas 04 y 05), evitando `-Wfloat-equal` con
   `!(medio > a && medio < b)`.
 
-### v0.10.1 — Modelo y paso RK4 en C
+### v0.10.1 (C) — Modelo y paso RK4 en C
 
 - `src/c/modelo.h` y `src/c/modelo.c`: `calcular_derivadas` y
   `paso_rk4` (diagramas 02 y 03).
 
-### v0.10 — Constantes y tipos en C
+### v0.10 (C) — Constantes y tipos en C
 
 - `src/c/constantes.h`: constantes físicas y numéricas compartidas
   (`GRAVEDAD`, `TIEMPO_REFERENCIA`, `FACTOR_KMH`, `VELOCIDAD_OBJETIVO_KMH`,
