@@ -580,6 +580,12 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.13 — Documento de uso de la IA en C
+
+- `docs/USO-IA-C.md`: registro del asistente, modelos usados,
+  justificación del cambio de modelo, subagentes delegados y secuencia
+  de prompts de la versión en C.
+
 ### v0.12 — Suite de pruebas en C
 
 - `pruebas/c/`: módulos de apoyo (`aserciones`, `solucion_analitica`),
