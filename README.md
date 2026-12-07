@@ -580,6 +580,12 @@ y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
 
+### v0.13.1 — Costo del plan estudiantil en USO-IA-C
+
+- `docs/USO-IA-C.md`: registra el plan para estudiantes de ₡2 600
+  mensuales (proporcional de ₡86.67 para 1 día) y aclara que la
+  interfaz no expone el contador de tokens por conversación.
+
 ### v0.13 — Documento de uso de la IA en C
 
 - `docs/USO-IA-C.md`: registro del asistente, modelos usados,

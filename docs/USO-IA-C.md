@@ -11,7 +11,7 @@ la IA (ver `AGENTS.md` y `USO-IA-P1.md`).
 |---|---|
 | Asistente de programación | Antigravity (Google), modo agente en IDE |
 | Modelos utilizados | Claude Opus 5.5 (Medium) en exploración/plan; Gemini 4 Hydrogen (Medium) en ejecución |
-| Condición de uso | Pendiente de confirmar por la estudiante (versión gratuita / suscripción) |
+| Condición de uso | Plan para estudiantes de ₡2 600 mensuales (suscripción, no es versión libre) |
 | Fecha de uso | 6 de diciembre de 2026 |
 | Modalidad | Orquestador con delegación a subagentes (`implementador-c`, revisor `research`, `probador-c`) |
 
@@ -38,13 +38,16 @@ instalado con `winget`), PowerShell, Git y GitHub Desktop.
 
 | Dato | Registro |
 |---|---|
-| Tokens de entrada / salida / caché | No expuestos en la interfaz de esta sesión |
-| Modalidad de cobro | Pendiente de documentar por la estudiante (cuota / suscripción) |
-| Costo en colones | Pendiente de documentar con su base de cálculo |
+| Tokens de entrada / salida / caché | No disponibles: la interfaz de Antigravity no expone un contador de tokens por conversación |
+| Condición de uso | Suscripción mensual (plan para estudiantes) |
+| Costo mensual del plan | **₡2 600.00** |
+| Parte proporcional a 1 día de uso (1/30) | **₡86.67** |
 
-Siguiendo el criterio de `USO-IA-P1.md`, no se consigna cero ni se
-estiman cifras no verificables cuando la herramienta no entrega el
-desglose por conversación.
+- El plan es de tarifa fija (₡2 600 al mes para estudiantes), por lo que
+  no hay un cobro adicional por token dentro de la cuota de uso.
+- Siguiendo el criterio de `USO-IA-P1.md`, no se consigna cero ni se
+  estiman conteos de tokens cuando la herramienta no proporciona ese
+  desglose.
 
 ## 3. Secuencia de prompts
 
