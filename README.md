@@ -133,6 +133,21 @@ bash investigacion/demos/c/medir.sh [repeticiones]
 Los resultados quedan en `investigacion/resultados/c-latencia.md`,
 `c-latencia.csv`, `c-salida-O0.txt` y `c-salida-O2.txt`.
 
+### Pruebas
+
+Las pruebas de la implementación en C están en `pruebas/c/` y cubren
+las mismas 271 verificaciones que la versión en Fortran (`prueba_constantes`,
+`prueba_modelo`, `prueba_simulacion`, `prueba_busqueda`,
+`prueba_validacion` y `prueba_programa.sh`):
+
+```bash
+bash pruebas/c/ejecutar_pruebas.sh
+```
+
+Compila en `build/pruebas-c/` con las banderas estrictas de C11, exige 0
+advertencias, ejecuta las pruebas unitarias y de integración, y resume
+los resultados.
+
 ## Compilación y uso (Fortran)
 
 ### Requisitos
@@ -564,6 +579,16 @@ La respuesta de la investigación está en `investigacion/RESPUESTA.md`,
 y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
+
+### v0.12 — Suite de pruebas en C
+
+- `pruebas/c/`: módulos de apoyo (`aserciones`, `solucion_analitica`),
+  pruebas unitarias (`prueba_constantes`, `prueba_modelo`,
+  `prueba_simulacion`, `prueba_busqueda`, `prueba_validacion`), pruebas
+  del ejecutable (`prueba_programa.sh`) y ejecutor (`ejecutar_pruebas.sh`).
+- 271 verificaciones aprobadas y 0 fallidas, compilando sin advertencias
+  con las banderas estrictas de C11.
+- Subsección "Pruebas" agregada en `README.md`.
 
 ### v0.11 — Demo de latencia e investigación en C
 
