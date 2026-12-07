@@ -133,6 +133,21 @@ bash investigacion/demos/c/medir.sh [repeticiones]
 Los resultados quedan en `investigacion/resultados/c-latencia.md`,
 `c-latencia.csv`, `c-salida-O0.txt` y `c-salida-O2.txt`.
 
+### Pruebas
+
+Las pruebas de la implementación en C están en `pruebas/c/` y cubren
+las mismas 271 verificaciones que la versión en Fortran (`prueba_constantes`,
+`prueba_modelo`, `prueba_simulacion`, `prueba_busqueda`,
+`prueba_validacion` y `prueba_programa.sh`):
+
+```bash
+bash pruebas/c/ejecutar_pruebas.sh
+```
+
+Compila en `build/pruebas-c/` con las banderas estrictas de C11, exige 0
+advertencias, ejecuta las pruebas unitarias y de integración, y resume
+los resultados.
+
 ## Compilación y uso (Fortran)
 
 ### Requisitos
@@ -564,6 +579,28 @@ La respuesta de la investigación está en `investigacion/RESPUESTA.md`,
 y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
+
+### v0.13.1 — Costo del plan estudiantil en USO-IA-C
+
+- `docs/USO-IA-C.md`: registra el plan para estudiantes de ₡2 600
+  mensuales (proporcional de ₡86.67 para 1 día) y aclara que la
+  interfaz no expone el contador de tokens por conversación.
+
+### v0.13 — Documento de uso de la IA en C
+
+- `docs/USO-IA-C.md`: registro del asistente, modelos usados,
+  justificación del cambio de modelo, subagentes delegados y secuencia
+  de prompts de la versión en C.
+
+### v0.12 — Suite de pruebas en C
+
+- `pruebas/c/`: módulos de apoyo (`aserciones`, `solucion_analitica`),
+  pruebas unitarias (`prueba_constantes`, `prueba_modelo`,
+  `prueba_simulacion`, `prueba_busqueda`, `prueba_validacion`), pruebas
+  del ejecutable (`prueba_programa.sh`) y ejecutor (`ejecutar_pruebas.sh`).
+- 271 verificaciones aprobadas y 0 fallidas, compilando sin advertencias
+  con las banderas estrictas de C11.
+- Subsección "Pruebas" agregada en `README.md`.
 
 ### v0.11 — Demo de latencia e investigación en C
 
