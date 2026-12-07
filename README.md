@@ -120,6 +120,19 @@ decimal, notación científica con `e` o `d`, BOM UTF-8, LF/CRLF, menos de
 256 caracteres), formato de salida y mensajes de error en `stderr` que la
 implementación en Fortran (ver sección "Compilación y uso (Fortran)").
 
+### Demo de latencia
+
+`investigacion/demos/c/demo_latencia.c` mide la latencia de `buscar_beta`
+en C11 (por defecto para el caso de estudio, 1 llamada de calentamiento y
+N repeticiones). Para medir con `-O0` y `-O2`:
+
+```bash
+bash investigacion/demos/c/medir.sh [repeticiones]
+```
+
+Los resultados quedan en `investigacion/resultados/c-latencia.md`,
+`c-latencia.csv`, `c-salida-O0.txt` y `c-salida-O2.txt`.
+
 ## Compilación y uso (Fortran)
 
 ### Requisitos
@@ -551,6 +564,16 @@ La respuesta de la investigación está en `investigacion/RESPUESTA.md`,
 y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
+
+### v0.11 — Demo de latencia e investigación en C
+
+- `investigacion/demos/c/demo_latencia.c`, `estadisticas.h/.c`,
+  `medir.sh` y `.gitattributes`: demo de latencia en C11 reutilizando
+  los módulos de `src/c/`.
+- Mediciones de 100 repeticiones con `-O0` (43.50 ms promedio) y `-O2`
+  (12.21 ms promedio) en `investigacion/resultados/c-latencia.*`.
+- Actualización de `investigacion/RESPUESTA.md` y `README.md` con los
+  resultados y uso del demo en C.
 
 ### v0.10.7 — Instrucciones de compilación y uso en C
 
