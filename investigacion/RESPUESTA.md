@@ -1,6 +1,6 @@
 # Respuesta a la pregunta de investigación
 
-> Pendiente: resultados de C y la comparación final entre los tres lenguajes en un mismo equipo.
+> Pendiente: comparación final entre los tres lenguajes en un mismo equipo.
 
 ## 1. Valor de beta encontrado
 
@@ -72,7 +72,7 @@ Causa de cada diferencia:
 
 | Lenguaje | Beta (kg/s) | Tiempo (s) | Velocidad (km/h) |
 |---|---:|---:|---:|
-| C | — | — | — |
+| C | 573.885155 | 675.226708 | 7.999998 |
 | Pascal | 573.885155 | 675.226708 | 7.999998 |
 | Fortran | 573.885155 | 675.226708 | 7.999998 |
 
@@ -80,7 +80,8 @@ Causa de cada diferencia:
 
 | Lenguaje | Compilador y opciones | Latencia promedio (ms) | Latencia mínima (ms) |
 |---|---|---:|---:|
-| C | — | — | — |
+| C | gcc 16.2.0, `-std=c11 -O0` | 43.50 | 42.52 |
+| C | gcc 16.2.0, `-std=c11 -O2` | 12.21 | 12.05 |
 | Pascal | Free Pascal 3.2.2, `-Px86_64 -O-` | 37.39 | 34.27 |
 | Pascal | Free Pascal 3.2.2, `-Px86_64 -O2` | 20.13 | 18.87 |
 | Fortran | gfortran 16.2.0, `-std=f2008 -O0` | 29.87 | 25.01 |
@@ -129,6 +130,17 @@ Entornos de medición:
   variación viene del entorno; por eso el mínimo y la mediana son las
   referencias más estables. Quien midió observó que había otros
   programas abiertos durante la medición.
+- **C (resultados en `resultados/c-latencia.md`):** obtiene exactamente
+  los mismos resultados numéricos que Fortran (`beta = 573.885154724 kg/s`,
+  25 simulaciones, 837 049 pasos RK4, idénticos entre `-O0` y `-O2`).
+  En latencia, compilado con `gcc 16.2.0` en Windows (100 repeticiones,
+  reloj `QueryPerformanceCounter` de 0.0001 ms), promedia **43.50 ms**
+  con `-O0` (mediana 43.09 ms, mínimo 42.52 ms) y **12.21 ms** con
+  `-O2` (mediana 12.13 ms, mínimo 12.05 ms), una aceleración de **3.56x**
+  (unos 14.6 ns por paso RK4 con `-O2`). (Las mediciones de C y Fortran
+  se hicieron en sesiones y equipos distintos, por lo que los tiempos
+  absolutos no son directamente comparables entre sí sin correr ambos en
+  la misma máquina).
 
 - **Pascal:** obtiene exactamente los mismos resultados numéricos que
   Fortran en todas las cifras impresas (`beta = 573.885154724 kg/s`,
