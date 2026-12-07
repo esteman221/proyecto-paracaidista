@@ -36,6 +36,103 @@ aproximada de 8 km/h.
 - `investigacion/`: pregunta de investigación, demos por lenguaje
   y comparación de latencia entre lenguajes.
 
+## Compilación y uso (C)
+
+### Requisitos
+
+- Compilador de C con soporte de C11 (`gcc` o `clang`). Se probó con
+  GCC 16.2.0 de WinLibs.
+- Bash para el script de compilación: Git Bash o MSYS2 en Windows, o
+  el bash de Linux.
+
+### Instalación en Windows
+
+Opción 1: WinLibs con winget (mismo paquete que Fortran).
+
+```powershell
+winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT
+```
+
+Opción 2: MSYS2, entorno UCRT64. Desde la terminal "MSYS2 UCRT64":
+
+```bash
+pacman -S mingw-w64-ucrt-x86_64-gcc
+```
+
+### Instalación en Linux
+
+En Debian o Ubuntu:
+
+```bash
+sudo apt install gcc
+```
+
+### Compilación con el script
+
+```bash
+bash src/c/compilar.sh
+```
+
+Se puede ejecutar desde cualquier carpeta indicando la ruta del script.
+Deja `paracaidista` (`paracaidista.exe` en Windows) y los `.o` en
+`build/c/`, que no se versiona.
+
+El script se configura con dos variables de entorno:
+
+- `CC`: compilador de C. Por defecto, `gcc`.
+- `CFLAGS`: banderas de compilación. Por defecto,
+  `-std=c11 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wfloat-equal -Wstrict-prototypes -Wmissing-prototypes`.
+  En Windows agrega `-static` al enlazar.
+
+Para usar otro compilador o agregar optimización:
+
+```bash
+CC=clang bash src/c/compilar.sh
+CFLAGS="-std=c11 -Wall -Wextra -Wpedantic -O2" bash src/c/compilar.sh
+```
+
+### Compilación manual
+
+Desde la raíz del repositorio en Bash:
+
+```bash
+mkdir -p build/c
+gcc -std=c11 -Wall -Wextra -Wpedantic -Wshadow -Wconversion \
+  -Wfloat-equal -Wstrict-prototypes -Wmissing-prototypes \
+  src/c/tipos.c src/c/modelo.c src/c/simulacion.c src/c/busqueda.c \
+  src/c/validacion.c src/c/entrada_salida.c src/c/main.c \
+  -lm -o build/c/paracaidista
+```
+
+En Windows, agregue `-static` si desea un ejecutable sin dependencia de
+DLLs externas.
+
+### Ejecución y errores
+
+Desde la raíz del repositorio:
+
+- Git Bash o MSYS2: `build/c/paracaidista.exe`
+- Linux: `build/c/paracaidista`
+- PowerShell: `.\build\c\paracaidista.exe`
+
+Acepta las mismas tres entradas por línea, reglas de formato (punto
+decimal, notación científica con `e` o `d`, BOM UTF-8, LF/CRLF, menos de
+256 caracteres), formato de salida y mensajes de error en `stderr` que la
+implementación en Fortran (ver sección "Compilación y uso (Fortran)").
+
+### Demo de latencia
+
+`investigacion/demos/c/demo_latencia.c` mide la latencia de `buscar_beta`
+en C11 (por defecto para el caso de estudio, 1 llamada de calentamiento y
+N repeticiones). Para medir con `-O0` y `-O2`:
+
+```bash
+bash investigacion/demos/c/medir.sh [repeticiones]
+```
+
+Los resultados quedan en `investigacion/resultados/c-latencia.md`,
+`c-latencia.csv`, `c-salida-O0.txt` y `c-salida-O2.txt`.
+
 ## Compilación y uso (Fortran)
 
 ### Requisitos
@@ -467,6 +564,71 @@ La respuesta de la investigación está en `investigacion/RESPUESTA.md`,
 y las mediciones completas, en `investigacion/resultados/`.
 
 ## Versionamiento
+
+### v0.11 — Demo de latencia e investigación en C
+
+- `investigacion/demos/c/demo_latencia.c`, `estadisticas.h/.c`,
+  `medir.sh` y `.gitattributes`: demo de latencia en C11 reutilizando
+  los módulos de `src/c/`.
+- Mediciones de 100 repeticiones con `-O0` (43.50 ms promedio) y `-O2`
+  (12.21 ms promedio) en `investigacion/resultados/c-latencia.*`.
+- Actualización de `investigacion/RESPUESTA.md` y `README.md` con los
+  resultados y uso del demo en C.
+
+### v0.10.7 — Instrucciones de compilación y uso en C
+
+- Sección "Compilación y uso (C)" en `README.md` con requisitos,
+  instalación, compilación con `src/c/compilar.sh` y manual, y uso
+  del ejecutable.
+
+### v0.10.6 — Programa principal y script de compilación en C
+
+- `src/c/main.c`: programa principal que solo coordina lectura,
+  validación, búsqueda y salida (diagrama 01, código de salida 0).
+- `src/c/compilar.sh` y `src/c/.gitattributes`: script de compilación
+  con banderas estrictas de C11, enlace con `-lm` y `-static` en Windows.
+- Verificado con el caso de estudio (`80`, `50`, `1500` -> `beta =
+  573.885155 kg/s`) y casos de error.
+
+### v0.10.5 — Entrada y salida en C
+
+- `src/c/entrada_salida.h` y `src/c/entrada_salida.c`:
+  `convertir_texto_a_real`, `leer_datos`, `mostrar_resultados` y
+  `mostrar_error` (diagramas 07 y 08).
+- Conversión estricta con tolerancia a BOM UTF-8 y CRLF, exponentes
+  `e`/`E`/`d`/`D`, rechazo de hexadecimales y signos fuera de lugar.
+
+### v0.10.4 — Validación de datos en C
+
+- `src/c/validacion.h` y `src/c/validacion.c`: función
+  `validar_datos` (diagrama 07) con comprobación de finitud, signos y
+  desbordamiento en la suma de masas.
+
+### v0.10.3 — Búsqueda de beta en C
+
+- `src/c/busqueda.h` y `src/c/busqueda.c`: función `buscar_beta`
+  (diagrama 06) con viabilidad en caída libre, expansión del límite
+  superior y bisección.
+
+### v0.10.2 — Simulación de la caída en C
+
+- `src/c/simulacion.h` y `src/c/simulacion.c`: `refinar_impacto` y
+  `simular_caida` (diagramas 04 y 05), evitando `-Wfloat-equal` con
+  `!(medio > a && medio < b)`.
+
+### v0.10.1 — Modelo y paso RK4 en C
+
+- `src/c/modelo.h` y `src/c/modelo.c`: `calcular_derivadas` y
+  `paso_rk4` (diagramas 02 y 03).
+
+### v0.10 — Constantes y tipos en C
+
+- `src/c/constantes.h`: constantes físicas y numéricas compartidas
+  (`GRAVEDAD`, `TIEMPO_REFERENCIA`, `FACTOR_KMH`, `VELOCIDAD_OBJETIVO_KMH`,
+  `VELOCIDAD_OBJETIVO`, `LARGO_MOTIVO`).
+- `src/c/tipos.h` y `src/c/tipos.c`: registros `configuracion_numerica`,
+  `resultado_impacto`, `resultado_caida`, `resultado_busqueda` y la
+  función `configuracion_por_defecto()`.
 
 ### v0.9.3 — Enlace estático en Windows para Fortran
 
